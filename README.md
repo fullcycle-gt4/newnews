@@ -24,7 +24,7 @@ O **New News** foi projetado para resolver o ruído e a lentidão dos portais de
 - **Feed Dinâmico e Contínuo:** Ingestão automática em background consumindo a Currents API.
 - **Categorização Eficiente:** Artigos classificados por tópicos como Tecnologia, Games, Política, Economia e Esportes.
 - **Leitura Fluida:** Busca de notícias instantânea, modo escuro/claro integrado e sistema de favoritos.
-- **Arquitetura Resiliente:** Cache Redis para respostas ultrarrápidas da API e persistência confiável em SQLite com Prisma.
+- **Arquitetura Resiliente:** Cache Redis para respostas ultrarrápidas da API e persistência confiável em PostgreSQL com Prisma.
 
 ---
 
@@ -36,7 +36,8 @@ O repositório é organizado para permitir o desenvolvimento independente e a in
 newnews/
 ├── .github/          # Workflows de CI para validação automática de PRs
 ├── frontend/         # Aplicação SPA em React 19 + Vite (veja frontend/README.md)
-├── backend/          # API REST Node.js/TS + Worker de ingestão (veja backend/README.md)
+├── backend/          # API REST Node.js/TS + Migrations e Seeds Prisma (veja backend/README.md)
+├── newsIngestion/    # Worker autônomo de ingestão de notícias (Currents API -> PostgreSQL + Redis)
 ├── infra/            # Infraestrutura como código (Render blueprint render.yaml)
 ├── docs/             # Central de documentação, contratos e modelagem de dados
 ├── compose.yaml      # Orquestração do ambiente completo via Docker Compose
@@ -75,6 +76,7 @@ Acesse:
 - **GitHub Actions (`.github/workflows/`):** Pipelines automatizados que validam cada PR enviado para `develop` ou `main`:
   - `frontend-ci.yaml`: Checagem de tipagem, linting com Oxlint, build e testes com Vitest.
   - `backend-ci.yaml`: Checagem de linter, validação do schema Prisma e testes com Jest.
+  - `news-ingestion-ci.yaml`: Checagem de linter, build e testes do worker de ingestão com Jest.
 - **Deploy em Nuvem (`infra/`):** O arquivo [`infra/render.yaml`](../../infra/render.yaml) orquestra a implantação do frontend e do backend em contêineres Docker na nuvem do Render.
 
 ---

@@ -1,12 +1,15 @@
-import { newsIngestionWorker } from './workers/NewsIngestionWorker.js';
+import { createCacheProvider } from './services/cache/createCacheProvider.js';
+import { createNewsIngestionWorker } from './workers/NewsIngestionWorker.js';
 import { PrismaService } from './services/PrismaService.js';
 
-const worker = newsIngestionWorker;
+const cache = createCacheProvider();
+const worker = createNewsIngestionWorker(cache);
 worker.start();
 
 const shutdown = async (signal: 'SIGINT' | 'SIGTERM'): Promise<void> => {
 	console.log(`Received ${signal}, shutting down news ingestion worker...`);
 	worker.stop();
+	await cache.disconnect?.();
 	await PrismaService.getInstance().$disconnect();
 	console.log('News ingestion worker stopped.');
 	process.exit(0);

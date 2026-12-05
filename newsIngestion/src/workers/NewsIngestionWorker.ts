@@ -57,8 +57,8 @@ export class NewsIngestionWorker {
 	}
 }
 
-export function createNewsIngestionWorker(cache?: CacheProvider): NewsIngestionWorker {
-	return new NewsIngestionWorker(new NewsIngestionPipeline(cache ?? createCacheProvider()));
+export function createNewsIngestionWorker(
+	cache: CacheProvider = createCacheProvider(),
+): NewsIngestionWorker {
+	return new NewsIngestionWorker(new NewsIngestionPipeline(cache));
 }
-
-export const newsIngestionWorker = createNewsIngestionWorker();

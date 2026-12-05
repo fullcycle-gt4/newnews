@@ -17,11 +17,13 @@ jobs:
         with:
           node-version: 24
           cache: 'npm'
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            newsIngestion/package-lock.json
 
       # --- BACKEND ---
       - name: Install Backend Dependencies
-        run: npm install
+        run: npm ci
         working-directory: ./backend
 
       - name: Generate Prisma Client
@@ -32,7 +34,22 @@ jobs:
         run: npx jest
         working-directory: ./backend
         env:
-          DATABASE_URL: "file:./dev.db"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/test_db?schema=public"
+
+      # --- NEWS INGESTION ---
+      - name: Install News Ingestion Dependencies
+        run: npm ci
+        working-directory: ./newsIngestion
+
+      - name: Generate News Ingestion Prisma Client
+        run: npx prisma generate
+        working-directory: ./newsIngestion
+
+      - name: Run News Ingestion Tests
+        run: npx jest
+        working-directory: ./newsIngestion
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/test_db?schema=public"
 
       # --- FRONTEND ---
       - name: Install Frontend Dependencies
@@ -51,3 +68,8 @@ jobs:
       - name: Trigger Render Deploy Backend
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL_B }}"
+
+      - name: Trigger Render Deploy News Ingestion
+        if: ${{ secrets.RENDER_DEPLOY_HOOK_URL_INGESTION != '' }}
+        run: |
+          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL_INGESTION }}"

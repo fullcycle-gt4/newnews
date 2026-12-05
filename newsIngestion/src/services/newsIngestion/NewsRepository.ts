@@ -68,7 +68,10 @@ export class NewsRepository {
 				source: item.source,
 				published_at: item.published_at,
 			}));
-		const result = data.length === 0 ? { count: 0 } : await this.prisma.news.createMany({ data });
+		const result =
+			data.length === 0
+				? { count: 0 }
+				: await this.prisma.news.createMany({ data, skipDuplicates: true });
 		console.log(`✅ ${result.count} notícias salvas no banco de dados.`);
 		return result;
 	}

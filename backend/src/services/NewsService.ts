@@ -20,7 +20,10 @@ export class NewsService implements INewsService {
 
     const where = query
       ? {
-          OR: [{ title: { contains: query } }, { description: { contains: query } }],
+          OR: [
+            { title: { contains: query, mode: 'insensitive' as const } },
+            { description: { contains: query, mode: 'insensitive' as const } },
+          ],
         }
       : undefined;
 

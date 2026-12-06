@@ -27,7 +27,7 @@ export class CurrentsApiClient {
 	async fetchLatestNews(): Promise<CurrentsArticle[]> {
 		try {
 			const url = `${this.baseUrl}?language=pt&apiKey=${this.apiKey}`;
-			console.log(`🔗 Requisição à Currents API: ${url}`);
+			console.log(`🔗 Requisição à Currents API: ${this.baseUrl}?language=pt`);
 			const response = await fetch(url, {
 				signal: AbortSignal.timeout(8000),
 			});
@@ -39,7 +39,6 @@ export class CurrentsApiClient {
 					console.error('❌ Erro 429: Too Many Requests - Cota da Currents API esgotada.');
 					return [];
 				default:
-					// Se o status for 200 o switch encerra e continua para o próximo passo normalmente
 					if (!response.ok) {
 						console.error(
 							`❌ Erro HTTP na Currents API: ${response.status} ${response.statusText}`,
@@ -50,11 +49,15 @@ export class CurrentsApiClient {
 
 			const data = (await response.json()) as { news?: CurrentsArticle[] };
 			return data.news || [];
-		} catch (error: any) {
-			if (error.name === 'AbortError' || error.name === 'TimeoutError') {
+		} catch (error: unknown) {
+			if (
+				error instanceof Error &&
+				(error.name === 'AbortError' || error.name === 'TimeoutError')
+			) {
 				console.error('❌ Timeout: A Currents API demorou mais de 8s para responder.');
 			} else {
-				console.error('❌ Erro ao conectar com a Currents API:', error.message);
+				const message = error instanceof Error ? error.message : String(error);
+				console.error('❌ Erro ao conectar com a Currents API:', message);
 			}
 			return [];
 		}

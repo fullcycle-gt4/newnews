@@ -1,13 +1,22 @@
 name: Deploy to Render
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Frontend CI", "Backend CI"]
+    types:
+      - completed
     branches:
-      - test/ci-cd-deploy
+      - main
+      - develop
+  workflow_dispatch:
 
 jobs:
-  build-and-test:
+  deploy-frontend:
+    name: Deploy Frontend
     runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Frontend CI') ||
+      github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -62,9 +71,15 @@ jobs:
 
       # --- DEPLOY NO RENDER ---
       - name: Trigger Render Deploy Frontend
-        run: |
-          curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+        run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
 
+  deploy-backend:
+    name: Deploy Backend
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name == 'Backend CI') ||
+      github.event_name == 'workflow_dispatch'
+    steps:
       - name: Trigger Render Deploy Backend
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL_B }}"
@@ -73,3 +88,4 @@ jobs:
         if: ${{ secrets.RENDER_DEPLOY_HOOK_URL_INGESTION != '' }}
         run: |
           curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL_INGESTION }}"
+        run: curl -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL_B }}"

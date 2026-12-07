@@ -1,0 +1,48 @@
+name: News Ingestion CI
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: newsIngestion/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: ./newsIngestion
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+        working-directory: ./newsIngestion
+
+      - name: Run Linter
+        run: npm run lint --if-present
+        working-directory: ./newsIngestion
+
+      - name: Check Formatting
+        run: npm run format:check --if-present
+        working-directory: ./newsIngestion
+
+      - name: Build TypeScript
+        run: npm run build --if-present
+        working-directory: ./newsIngestion
+
+      - name: Run Tests
+        run: npx jest
+        working-directory: ./newsIngestion
+        env:
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/test_db?schema=public"

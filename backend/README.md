@@ -1,8 +1,8 @@
 # Backend — New News
 
-API backend do New News, construída com **Node.js + Express 5 + TypeScript + Prisma + SQLite + Redis + Zod**, seguindo os princípios de **Programação Orientada a Objetos (POO)**.
+API backend do New News, construída com **Node.js + Express 5 + TypeScript + Prisma + PostgreSQL + Redis + Zod**, seguindo os princípios de **Programação Orientada a Objetos (POO)**.
 
-As notícias exibidas no app são coletadas automaticamente da **[Currents API](https://currentsapi.services/)**, armazenadas localmente no banco de dados e cacheadas no Redis.
+As notícias exibidas no app são coletadas automaticamente pelo serviço dedicado `newsIngestion/` a partir da **[Currents API](https://currentsapi.services/)**, armazenadas no PostgreSQL e cacheadas no Redis.
 
 ---
 
@@ -17,14 +17,12 @@ npm install
 Crie o arquivo `.env` com base no `.env.example`:
 
 ```env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/newnews?schema=public"
 PORT=3000
 USE_REDIS=true
 REDIS_URL="redis://localhost:6379"
-CURRENTS_API_KEY="sua_chave_aqui"
 ```
 
-> **Chave da API:** Obtenha uma chave gratuita em [currentsapi.services](https://currentsapi.services/).  
 > **Sem Redis local?** Você pode definir `USE_REDIS=false` para utilizar o provedor de cache nulo em memória durante testes simples.
 
 Gere o Prisma Client, aplique as migrações e popule o banco com as categorias iniciais:
@@ -43,13 +41,7 @@ npm run dev
 
 A API estará disponível em `http://localhost:3000`.
 
-Em outro terminal, inicie o worker autônomo de ingestão:
-
-```bash
-npm run dev:worker
-```
-
-O worker executa uma busca de notícias imediatamente ao iniciar e repete a cada hora. Ele possui trava de concorrência para garantir que apenas um ciclo execute por vez.
+O serviço de ingestão de notícias roda de forma independente na pasta `newsIngestion/`.
 
 ---
 
@@ -58,15 +50,15 @@ O worker executa uma busca de notícias imediatamente ao iniciar e repete a cada
 | Script | O que faz |
 | :--- | :--- |
 | `npm run dev` | Inicia a API em modo de desenvolvimento com hot-reload (`tsx watch`). |
-| `npm run dev:worker` | Inicia o worker de ingestão com hot-reload. |
 | `npm run build` | Compila o TypeScript para JavaScript em `dist/`. |
 | `npm start` | Executa o servidor HTTP compilado em produção. |
-| `npm run start:worker` | Executa o worker compilado em produção. |
 | `npm test` | Executa os testes unitários via Jest. |
 | `npm run lint` | Analisa problemas no código com Oxlint. |
 | `npm run format` | Formata o código com Prettier. |
+| `npm run format:check` | Verifica a formatação do código com Prettier. |
 | `npm run db:generate` | Gera o cliente tipado do Prisma. |
-| `npm run db:migrate` | Cria e aplica migrações no banco SQLite (`dev.db`). |
+| `npm run db:migrate` | Cria e aplica migrações no PostgreSQL em desenvolvimento. |
+| `npm run db:migrate:deploy` | Aplica migrações pendentes no PostgreSQL. |
 | `npm run db:seed` | Executa o script de seed de categorias (`prisma/seed.ts`). |
 | `npm run db:studio` | Abre a interface visual do Prisma Studio no navegador. |
 
@@ -79,8 +71,8 @@ O worker executa uma busca de notícias imediatamente ao iniciar e repete a cada
 | **Runtime** | Node.js 20+ |
 | **Framework HTTP** | Express 5 |
 | **Linguagem** | TypeScript |
-| **ORM** | Prisma 7 (com driver `@prisma/adapter-better-sqlite3`) |
-| **Banco de Dados** | SQLite (`dev.db`) |
+| **ORM** | Prisma 7 (com driver `@prisma/adapter-pg` / `pg`) |
+| **Banco de Dados** | PostgreSQL |
 | **Cache** | Redis (`ioredis`) |
 | **Validação** | Zod |
 | **Fonte de Notícias** | Currents API |
@@ -91,11 +83,10 @@ O worker executa uma busca de notícias imediatamente ao iniciar e repete a cada
 
 | Variável | Padrão | Descrição |
 | :--- | :--- | :--- |
-| `DATABASE_URL` | `file:./dev.db` | URL de conexão com o banco SQLite. |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/newnews?schema=public` | URL de conexão com o banco PostgreSQL. |
 | `PORT` | `3000` | Porta onde o servidor HTTP escuta requisições. |
 | `USE_REDIS` | `true` | Define se o cache Redis deve ser utilizado (`true`) ou ignorado (`false`). |
 | `REDIS_URL` | `redis://localhost:6379` | URL de conexão com a instância do Redis. |
-| `CURRENTS_API_KEY` | — | Chave de autenticação da Currents API para o worker. |
 
 ---
 
@@ -133,12 +124,9 @@ backend/
 │   ├── queries/               # Normalização e validação de query params
 │   ├── routes/                # Classes de rotas do Express (NewsRouter, CategoryRouter, HealthRouter, IndexRouter)
 │   ├── services/              # Camada de negócio e acesso a dados (NewsService, CategoryService, PrismaService)
-│   │   ├── cache/             # Provedores de cache (RedisCacheProvider, NullCacheProvider)
-│   │   └── newsIngestion/     # Pipeline de coleta (CurrentsApiClient, Normalizer, Validator, Repository)
-│   ├── workers/               # Agendamento e controle de execução do worker (NewsIngestionWorker)
+│   │   └── cache/             # Provedores de cache (RedisCacheProvider, NullCacheProvider)
 │   ├── app.ts                 # Configuração do Express, middlewares e tratamento global de erros
-│   ├── server.ts              # Ponto de entrada do servidor HTTP
-│   └── worker.ts              # Ponto de entrada do worker autônomo
+│   └── server.ts              # Ponto de entrada do servidor HTTP
 │
 ├── .env.example
 ├── package.json

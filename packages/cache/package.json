@@ -1,0 +1,31 @@
+{
+	"name": "@newnews/cache",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"main": "./dist/src/index.js",
+	"types": "./dist/src/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/src/index.d.ts",
+			"default": "./dist/src/index.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"test": "jest",
+		"lint": "oxlint src -c ../../oxlint.json"
+	},
+	"dependencies": {
+		"ioredis": "^6.0.0"
+	},
+	"devDependencies": {
+		"@jest/globals": "^30.5.2",
+		"@swc/core": "^1.16.22",
+		"@swc/jest": "^0.2.39",
+		"@types/jest": "^30.0.0",
+		"@types/node": "^26.6.4",
+		"jest": "^30.5.2",
+		"typescript": "^7.0.2"
+	}
+}

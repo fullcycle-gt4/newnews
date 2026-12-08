@@ -8,10 +8,9 @@ services:
   - type: web
     name: frontend
     runtime: docker
-    rootDir: ./frontend
-    dockerfilePath: ./Dockerfile.prod
+    dockerContext: .
+    dockerfilePath: ./apps/web/Dockerfile.prod
     plan: free
-    autoDeployTrigger: "off"
     envVars:
       - key: PORT
         value: 8080
@@ -24,10 +23,9 @@ services:
   - type: web
     name: backend
     runtime: docker
-    rootDir: ./backend
-    dockerfilePath: ./Dockerfile.prod
+    dockerContext: .
+    dockerfilePath: ./apps/api/Dockerfile.prod
     plan: free
-    autoDeployTrigger: "off"
     envVars:
       - key: PORT
         value: 3000
@@ -38,12 +36,19 @@ services:
           property: connectionString
 
       - key: USE_REDIS
-        value: "false"
+        value: "true"
+
+      - key: REDIS_URL
+        sync: false
+
+      - key: CORS_ORIGIN
+        sync: false
 
   - type: worker
     name: news-ingestion
     runtime: docker
-    rootDir: ./newsIngestion
+    dockerContext: .
+    dockerfilePath: ./apps/ingestion/Dockerfile.prod
     plan: free
     envVars:
       - key: DATABASE_URL
@@ -52,7 +57,10 @@ services:
           property: connectionString
 
       - key: USE_REDIS
-        value: "false"
+        value: "true"
+
+      - key: REDIS_URL
+        sync: false
 
       - key: CURRENTS_API_KEY
         sync: false

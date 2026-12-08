@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Cache
+dist/
+build/
+.turbo/
+generated/
+coverage/
+.dist-docker-owned/
+
+# Environment & Local DB
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+
+# Logs & OS
+*.log
+.DS_Store

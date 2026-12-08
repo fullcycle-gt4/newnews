@@ -1,0 +1,25 @@
+# Stage 1: Build static assets with Vite
+FROM node:24-alpine AS builder
+
+RUN corepack enable
+
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/web/package.json ./apps/web/
+
+RUN pnpm install --frozen-lockfile --filter @newnews/web
+
+COPY apps/web ./apps/web
+
+RUN pnpm --filter @newnews/web build
+
+# Stage 2: Serve static files with lightweight Nginx
+FROM nginx:alpine
+
+COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
+COPY apps/web/nginx.conf.template /etc/nginx/templates/default.conf.template
+
+EXPOSE 8080
+
+CMD ["nginx", "-g", "daemon off;"]

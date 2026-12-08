@@ -1,0 +1,121 @@
+import { QueryOptions } from '../queries/QueryOptions.js';
+import { PrismaService } from '@newnews/db';
+import { type CacheProvider, createCacheProvider } from '@newnews/cache';
+import { INewsService } from './interfaces/INewsService.js';
+import { News } from '../models/entities/News.js';
+import { NewsMapper } from '../mappers/NewsMapper.js';
+import { env } from '../config/env.js';
+
+export class NewsService implements INewsService {
+	public constructor(
+		private readonly prisma: PrismaService = PrismaService.getInstance(),
+		private readonly cache: CacheProvider = createCacheProvider(env),
+	) {}
+
+	public async getNews(queryOptions: QueryOptions): Promise<News[]> {
+		const page = queryOptions.page && queryOptions.page > 0 ? queryOptions.page : 1;
+		const limit = queryOptions.limit && queryOptions.limit > 0 ? queryOptions.limit : 10;
+		const query = queryOptions.query?.trim() || undefined;
+		const category = queryOptions.category?.trim() || undefined;
+
+		const where = query
+			? {
+					OR: [
+						{ title: { contains: query, mode: 'insensitive' as const } },
+						{ description: { contains: query, mode: 'insensitive' as const } },
+					],
+				}
+			: undefined;
+
+		const cacheKey = `news:list:${encodeURIComponent(
+			query?.toLowerCase() || 'all',
+		)}category:${category || 'all'}:page:${page}:limit:${limit}`;
+
+		const cachedData = await this.cache.get<News[]>(cacheKey);
+		if (cachedData) {
+			return cachedData;
+		}
+
+		const news = (
+			await this.prisma.news.findMany({
+				skip: (page - 1) * limit,
+				take: limit,
+				where: {
+					...where,
+					...(category && {
+						category: {
+							is: {
+								name: category,
+							},
+						},
+					}),
+				},
+				orderBy: { published_at: 'desc' },
+				include: {
+					category: true, // opcional: retorna a categoria junto com a notícia
+				},
+			})
+		).map(NewsMapper.fromPrisma);
+
+		await this.cache.set(cacheKey, news, 180);
+		return news;
+	}
+
+	public async getNewsById(queryOptions: QueryOptions): Promise<News | null> {
+		const id = queryOptions.id?.trim();
+		if (!id) {
+			return null;
+		}
+
+		const cacheKey = `news:${id}`;
+		const cachedNews = await this.cache.get<News>(cacheKey);
+		if (cachedNews) {
+			return cachedNews;
+		}
+
+		const news = await this.prisma.news.findUnique({
+			where: { id },
+		});
+		if (!news) {
+			return null;
+		}
+
+		const mappedNews = NewsMapper.fromPrisma(news);
+		await this.cache.set(cacheKey, mappedNews, 300);
+		return mappedNews;
+	}
+
+	public async getRelatedNews(queryOptions: QueryOptions): Promise<News[] | null> {
+		const id = queryOptions.id?.trim();
+		if (!id) {
+			return null;
+		}
+
+		const limit = queryOptions.limit && queryOptions.limit > 0 ? queryOptions.limit : 4;
+		const cacheKey = `news:${id}:related:limit:${limit}`;
+		const cachedNews = await this.cache.get<News[]>(cacheKey);
+		if (cachedNews) {
+			return cachedNews;
+		}
+
+		const currentNews = await this.prisma.news.findUnique({
+			where: { id },
+			select: { id: true, category_id: true },
+		});
+		if (!currentNews) {
+			return null;
+		}
+
+		const relatedNews = await this.prisma.news.findMany({
+			where: {
+				category_id: currentNews.category_id,
+				id: { not: currentNews.id },
+			},
+			take: limit,
+			orderBy: { published_at: 'desc' },
+		});
+		const mappedNews = relatedNews.map(NewsMapper.fromPrisma);
+		await this.cache.set(cacheKey, mappedNews, 300);
+		return mappedNews;
+	}
+}

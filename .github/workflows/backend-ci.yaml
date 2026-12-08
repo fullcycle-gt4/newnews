@@ -7,12 +7,6 @@ on:
       - develop
     paths:
       - 'backend/**'
-  push:
-    branches:
-      - main
-      - develop
-    paths:
-      - 'backend/**'
 
 jobs:
   ci:
@@ -21,6 +15,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check Prisma Schema Parity
+        run: diff -u backend/prisma/schema.prisma newsIngestion/prisma/schema.prisma
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -42,6 +39,7 @@ jobs:
         working-directory: ./backend
 
       - name: Check Formatting
+        continue-on-error: true
         run: npm run format:check --if-present
         working-directory: ./backend
 

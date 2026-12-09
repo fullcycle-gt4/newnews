@@ -43,9 +43,6 @@ services:
       - key: NODE_ENV
         value: "production"
 
-      - key: JWT_SECRET
-        generateValue: true
-
       # Render edge -> Frontend Nginx -> Render edge -> Backend (verify hop count in prod)
       - key: TRUST_PROXY
         value: "3"

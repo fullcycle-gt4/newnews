@@ -1,15 +1,11 @@
-> ⚠️ **STATUS: ESPECIFICAÇÃO DE BACKLOG FUTURO — AINDA NÃO IMPLEMENTADO NO BACKEND**  
-> Este endpoint faz parte do planejamento da camada de autenticação e contas de usuário, conforme previsto nos requisitos do projeto, mas não está ativo na API atual.
-
----
-
 # Rota de Login: `POST /api/auth/login`
 
-Autentica um usuário cadastrado mediante e-mail e senha, retornando um token de acesso JWT e os dados básicos do perfil.
+Autentica um usuário cadastrado mediante e-mail e senha, definindo o cookie `HttpOnly` de sessão (`session` / `__Host-session`) e retornando os dados públicos do usuário.
 
 - **Método:** `POST`
 - **Rota:** `/api/auth/login`
 - **Autenticação:** Não necessária
+- **Rate Limit:** `20` req / 15 min por IP e `10` req / 15 min por IP + e-mail
 
 ---
 
@@ -17,24 +13,12 @@ Autentica um usuário cadastrado mediante e-mail e senha, retornando um token de
 
 | Campo | Tipo | Obrigatório | Regras |
 | :--- | :--- | :--- | :--- |
-| `email` | `string` | Sim | Formato de e-mail válido. |
-| `password` | `string` | Sim | Senha cadastrada do usuário. |
-
-### Exemplo de Requisição
-```http
-POST /api/auth/login HTTP/1.1
-Host: localhost:3000
-Content-Type: application/json
-
-{
-  "email": "usuario@exemplo.com",
-  "password": "SenhaSegura123!"
-}
-```
+| `email` | `string` | Sim | Formato de e-mail válido (normalizado para minúsculas). |
+| `password` | `string` | Sim | `8` a `128` caracteres. |
 
 ### Exemplo com cURL
 ```bash
-curl -X POST http://localhost:3000/api/auth/login \
+curl -i -c cookies.txt -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "usuario@exemplo.com",
@@ -44,7 +28,10 @@ curl -X POST http://localhost:3000/api/auth/login \
 
 ---
 
-## 2. Resposta de Sucesso Planejada (`200 OK`)
+## 2. Resposta de Sucesso (`200 OK`)
+
+Define o cookie `HttpOnly` (`SameSite=Lax`):
+- `session` (ou `__Host-session` em produção), `Path=/`, `Max-Age=604800` (`7d`, com sliding expiration).
 
 ```json
 {
@@ -55,19 +42,20 @@ curl -X POST http://localhost:3000/api/auth/login \
       "name": "Nome do Usuário",
       "email": "usuario@exemplo.com",
       "avatar": null
-    },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    }
   }
 }
 ```
 
 ---
 
-## 3. Respostas de Erro Planejadas
+## 3. Respostas de Erro
 
-- **`400 Bad Request`**: Dados ausentes ou formato inválido.
-- **`401 Unauthorized`**: E-mail ou senha incorretos.
-- **`404 Not Found`**: Usuário não encontrado no sistema.
+- **`400 Bad Request`**: Dados ausentes ou formato inválido (`{ "success": false, "error": "..." }`).
+- **`401 Unauthorized`**: Senha incorreta (`"Senha incorreta"`).
+- **`403 Forbidden`**: Requisição `cross-site` ou `Origin` não permitido (CSRF).
+- **`404 Not Found`**: E-mail não cadastrado (`"Nenhuma conta encontrada com este e-mail"`).
+- **`429 Too Many Requests`**: Limite de tentativas excedido.
 
 ---
 

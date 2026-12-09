@@ -3,7 +3,7 @@ module.exports = {
     roots: ['<rootDir>/test'],
     setupFiles: ['<rootDir>/test/setupEnv.ts'],
     transform: {
-        '^.+\\.tsx?$': [
+        '^.+\\.m?[jt]sx?$': [
             '@swc/jest',
             {
                 jsc: {

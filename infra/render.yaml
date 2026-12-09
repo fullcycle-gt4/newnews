@@ -38,12 +38,16 @@ services:
           property: connectionString
 
       - key: USE_REDIS
-        value: "false"
+        value: "true"
+
+      - key: REDIS_URL
+        sync: false
 
   - type: worker
     name: news-ingestion
     runtime: docker
     rootDir: ./newsIngestion
+    dockerfilePath: ./Dockerfile.prod
     plan: free
     envVars:
       - key: DATABASE_URL
@@ -52,7 +56,10 @@ services:
           property: connectionString
 
       - key: USE_REDIS
-        value: "false"
+        value: "true"
+
+      - key: REDIS_URL
+        sync: false
 
       - key: CURRENTS_API_KEY
         sync: false

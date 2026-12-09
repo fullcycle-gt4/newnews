@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { RegistrationForm } from '@/components/RegistrationForm';
+import { ToastContainer } from '@/components/ToastContainer';
 import { userService } from '@/services';
+import { useToastStore, useUserStore } from '@/stores';
 import './RegisterPage.css';
 
 /**
@@ -9,21 +11,30 @@ import './RegisterPage.css';
  */
 export const RegisterPage = () => {
   const navigate = useNavigate();
+  const showToastNotification = useToastStore(
+    (state) => state.showToastNotification,
+  );
 
   /**
    * Submits user registration data to the backend API.
-   * On success, redirects the user to the login page.
+   * On success, auto-logs in the user and redirects to home.
    *
    * @param {Object} formData - Validated user registration details
    */
   const handleRegister = async (formData) => {
     try {
-      await userService.register(formData);
-      navigate('/login');
+      const res = await userService.register(formData);
+      if (res?.data?.user) {
+        useUserStore.getState().login(res.data.user);
+      }
+      navigate('/');
     } catch (err) {
-      throw new Error(
-        err?.response?.data?.message || err.message || 'Erro ao criar conta.',
-      );
+      const message =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err.message ||
+        'Erro ao criar conta.';
+      showToastNotification(message, 'error', '⚠️');
     }
   };
 
@@ -31,6 +42,7 @@ export const RegisterPage = () => {
     <div className="register-page">
       {/* Main Registration Form Component */}
       <RegistrationForm onSubmit={handleRegister} />
+      <ToastContainer />
     </div>
   );
 };

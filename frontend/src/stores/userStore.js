@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { userService } from '@/services/userService.js';
 
 /**
  * Global user store (Zustand).
@@ -9,6 +10,8 @@ import { create } from 'zustand';
  * - isLoadingUser: true while the profile fetch is in progress
  * - notifications: list of unread notification objects
  */
+let sessionEpoch = 0;
+
 export const useUserStore = create((set) => ({
   // null = guest visitor, object = authenticated user
   user: null,
@@ -20,24 +23,57 @@ export const useUserStore = create((set) => ({
   notifications: [],
 
   /**
+   * Hydrates authenticated user state from backend HttpOnly session cookie.
+   */
+  hydrateUser: async () => {
+    const epoch = ++sessionEpoch;
+    set({ isLoadingUser: true });
+    try {
+      const res = await userService.getMe();
+      if (epoch === sessionEpoch) {
+        set({ user: res?.data?.user ?? null });
+      }
+    } catch {
+      if (epoch === sessionEpoch) {
+        set({ user: null });
+      }
+    } finally {
+      if (epoch === sessionEpoch) {
+        set({ isLoadingUser: false });
+      }
+    }
+  },
+
+  /**
    * Sets the authenticated user in the store after successful login
    * @param {Object} userData - The user profile object returned from the API
    */
   login: (userData) => {
-    set({ user: userData });
+    sessionEpoch += 1;
+    set({ user: userData, isLoadingUser: false });
   },
 
   /**
-   * Clears the user session, removing profile and notifications
+   * Clears the user session, revoking backend cookie and removing profile/notifications
    */
-  logout: () => {
-    set({ user: null, notifications: [] });
+  logout: async () => {
+    sessionEpoch += 1;
+    try {
+      await userService.logout();
+    } catch {
+      // Clear local session state even if network request fails
+    } finally {
+      set({ user: null, notifications: [], isLoadingUser: false });
+    }
   },
 
   /**
    * Resets the user state without a full logout flow
    */
-  clearUser: () => set({ user: null }),
+  clearUser: () => {
+    sessionEpoch += 1;
+    set({ user: null, notifications: [], isLoadingUser: false });
+  },
 
   /**
    * Removes a specific notification by ID

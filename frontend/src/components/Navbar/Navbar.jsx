@@ -35,7 +35,9 @@ export function Navbar({ onToggleMobileSidebar }) {
   const navigate = useNavigate();
   // Global state mapping
   const user = useUserStore((state) => state.user);
-  const clearUser = useUserStore((state) => state.clearUser);
+  const logout = useUserStore((state) => state.logout);
+  const avatarInitial = (user?.name?.trim()?.[0] || 'U').toUpperCase();
+  const firstName = user?.name?.trim()?.split(/\s+/)[0] || 'Usuário';
   const notifications = useUserStore((state) => state.notifications);
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
   const toggleDarkMode = useThemeStore((state) => state.toggleDarkMode);
@@ -308,11 +310,11 @@ export function Navbar({ onToggleMobileSidebar }) {
                     flexShrink: 0,
                   }}
                 >
-                  {user?.avatarInitial || 'U'}
+                  {avatarInitial}
                 </div>
 
                 <span className="fw-semibold small text-body d-none d-sm-inline">
-                  {user?.firstName || 'Usuário'}
+                  {firstName}
                 </span>
 
                 <IconChevronDown
@@ -379,15 +381,15 @@ export function Navbar({ onToggleMobileSidebar }) {
                     <button
                       type="button"
                       className="dropdown-item text-danger d-flex align-items-center gap-2 py-2 small"
-                      onClick={() => {
+                      onClick={async () => {
                         setIsUserDropdownOpen(false);
+                        await logout();
                         const toast = TOAST_MESSAGES.SESSION_ENDED;
                         showToastNotification(
                           toast.message,
                           toast.type,
                           toast.icon,
                         );
-                        clearUser();
                       }}
                     >
                       <IconDoorExit size={16} /> Sair
@@ -437,7 +439,10 @@ export function Navbar({ onToggleMobileSidebar }) {
             </button>
             <LoginForm
               titleId="login-modal-title"
-              onRegister={() => {
+              onSuccess={() => {
+                setIsLoginModalOpen(false);
+              }}
+              onNavigateRegister={() => {
                 setIsLoginModalOpen(false);
               }}
             />

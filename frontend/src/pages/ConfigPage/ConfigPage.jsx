@@ -133,6 +133,7 @@ export function ConfigPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const user = useUserStore((state) => state.user);
+  const logout = useUserStore((state) => state.logout);
   const bookmarkedArticleIds = useBookmarksStore(
     (state) => state.bookmarkedArticleIds,
   );
@@ -274,9 +275,10 @@ export function ConfigPage() {
             <button
               type="button"
               className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 text-decoration-none fw-medium text-secondary"
-              onClick={() =>
-                showToastNotification('Sessão encerrada.', 'info', '↪')
-              }
+              onClick={async () => {
+                await logout();
+                showToastNotification('Sessão encerrada.', 'info', '↪');
+              }}
             >
               <span style={{ width: 20, textAlign: 'center' }}>🚪</span>
               <span>Sair</span>
@@ -313,9 +315,10 @@ export function ConfigPage() {
             <button
               type="button"
               className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium text-secondary"
-              onClick={() =>
-                showToastNotification('Sessão encerrada.', 'info', '↪')
-              }
+              onClick={async () => {
+                await logout();
+                showToastNotification('Sessão encerrada.', 'info', '↪');
+              }}
             >
               <span style={{ width: 20, textAlign: 'center' }}>🚪</span>
               <span>Sair</span>
@@ -347,7 +350,7 @@ export function ConfigPage() {
                 className="rounded-circle d-flex align-items-center justify-content-center bg-primary text-white fw-bold fs-4 flex-shrink-0"
                 style={{ width: 58, height: 58 }}
               >
-                {user?.avatarInitial || 'U'}
+                {(user?.name?.trim()?.[0] || 'U').toUpperCase()}
               </div>
               <div>
                 <h2 className="h5 mb-1">{user?.name || 'Usuário'}</h2>

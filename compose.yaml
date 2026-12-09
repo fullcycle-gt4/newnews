@@ -29,6 +29,8 @@ services:
       - REDIS_URL=redis://redis:6379
       - USE_REDIS=true
       - PORT=3000
+      - NODE_ENV=development
+      - TRUST_PROXY=1
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

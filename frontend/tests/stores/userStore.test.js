@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useUserStore } from '@/stores/userStore.js';
+import { userService } from '@/services/userService.js';
 
 describe('useUserStore', () => {
   beforeEach(() => {
@@ -23,20 +24,42 @@ describe('useUserStore', () => {
     expect(useUserStore.getState().user).toEqual(userData);
   });
 
-  it('clears user and notifications upon logout', () => {
+  it('clears user and notifications upon logout and calls userService.logout', async () => {
+    const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue({ success: true });
     useUserStore.setState({
       user: { id: 1, name: 'Lucas' },
       notifications: [{ id: 'n1', text: 'Novo artigo disponível' }],
     });
 
-    useUserStore.getState().logout();
+    await useUserStore.getState().logout();
 
+    expect(logoutSpy).toHaveBeenCalledTimes(1);
     const state = useUserStore.getState();
     expect(state.user).toBeNull();
     expect(state.notifications).toEqual([]);
+    logoutSpy.mockRestore();
   });
 
-  it('clears user state without modifying notifications when clearUser is called', () => {
+  it('hydrates user via getMe and toggles isLoadingUser', async () => {
+    const getMeSpy = vi.spyOn(userService, 'getMe').mockResolvedValue({
+      success: true,
+      data: { user: { id: 'u1', name: 'Vinicius', email: 'vini@example.com', avatar: null } },
+    });
+
+    await useUserStore.getState().hydrateUser();
+
+    expect(getMeSpy).toHaveBeenCalledTimes(1);
+    expect(useUserStore.getState().isLoadingUser).toBe(false);
+    expect(useUserStore.getState().user).toEqual({
+      id: 'u1',
+      name: 'Vinicius',
+      email: 'vini@example.com',
+      avatar: null,
+    });
+    getMeSpy.mockRestore();
+  });
+
+  it('clears user state and notifications when clearUser is called', () => {
     useUserStore.setState({
       user: { id: 1, name: 'Lucas' },
       notifications: [{ id: 'n1', text: 'Alerta' }],
@@ -46,7 +69,28 @@ describe('useUserStore', () => {
 
     const state = useUserStore.getState();
     expect(state.user).toBeNull();
-    expect(state.notifications).toHaveLength(1);
+    expect(state.notifications).toEqual([]);
+  });
+
+  it('does not let slow hydrateUser overwrite a subsequent login', async () => {
+    let resolveGetMe;
+    const getMeSpy = vi.spyOn(userService, 'getMe').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveGetMe = resolve;
+        }),
+    );
+
+    const hydratePromise = useUserStore.getState().hydrateUser();
+    const loggedInUser = { id: 'u2', name: 'Maria' };
+    useUserStore.getState().login(loggedInUser);
+
+    resolveGetMe({ success: true, data: { user: null } });
+    await hydratePromise;
+
+    expect(useUserStore.getState().user).toEqual(loggedInUser);
+    expect(useUserStore.getState().isLoadingUser).toBe(false);
+    getMeSpy.mockRestore();
   });
 
   it('dismisses a notification by ID', () => {

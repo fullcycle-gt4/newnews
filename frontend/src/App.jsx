@@ -6,20 +6,22 @@ import { HomePage } from '@/pages/HomePage';
 import { NewsPage } from '@/pages/NewsPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { LoginPage } from '@/pages/LoginPage';
-import { useNavigationStore } from '@/stores';
+import { useNavigationStore, useUserStore } from '@/stores';
 
 /**
  * Root application component.
- * Bootstraps global application state (navigation items)
+ * Bootstraps global application state (navigation items and user session)
  * and establishes client-side page routing.
  */
 export function App() {
   const loadNavigation = useNavigationStore((state) => state.loadNavigation);
+  const hydrateUser = useUserStore((state) => state.hydrateUser);
 
-  // Bootstrap global state on app mount: load navigation items
+  // Bootstrap global state on app mount: load navigation items and user session
   useEffect(() => {
     loadNavigation();
-  }, [loadNavigation]);
+    hydrateUser();
+  }, [loadNavigation, hydrateUser]);
 
   return (
     <ErrorBoundary>

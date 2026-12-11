@@ -26,5 +26,6 @@ export const schemaRegistro = z.object({
   password: z
     .string()
     .min(1, 'A senha é obrigatória')
-    .min(8, 'A senha deve ter no mínimo 8 caracteres'),
+    .min(8, 'A senha deve ter no mínimo 8 caracteres')
+    .max(128, 'A senha deve ter no máximo 128 caracteres'),
 });

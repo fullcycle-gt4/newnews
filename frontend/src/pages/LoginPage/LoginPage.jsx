@@ -1,4 +1,6 @@
+import { useNavigate } from 'react-router-dom';
 import { LoginForm } from '@/components/LoginForm';
+import { ToastContainer } from '@/components/ToastContainer';
 import './LoginPage.css';
 
 /**
@@ -6,6 +8,8 @@ import './LoginPage.css';
  * Acts as a wrapper for the LoginForm component, providing page-level layout and decorative backgrounds.
  */
 export function LoginPage() {
+  const navigate = useNavigate();
+
   return (
     <div className="login-page">
       {/* Decorative Background Globe Animation */}
@@ -17,7 +21,8 @@ export function LoginPage() {
       </div>
 
       {/* Main Authentication Form Container */}
-      <LoginForm showBackLink={true} />
+      <LoginForm showBackLink={true} onSuccess={() => navigate('/')} />
+      <ToastContainer />
     </div>
   );
 }

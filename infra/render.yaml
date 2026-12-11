@@ -40,6 +40,13 @@ services:
       - key: USE_REDIS
         value: "false"
 
+      - key: NODE_ENV
+        value: "production"
+
+      # Render edge -> Frontend Nginx -> Render edge -> Backend (verify hop count in prod)
+      - key: TRUST_PROXY
+        value: "3"
+
   - type: worker
     name: news-ingestion
     runtime: docker

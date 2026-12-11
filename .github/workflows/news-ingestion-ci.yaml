@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - develop
+    paths:
+      - 'newsIngestion/**'
 
 jobs:
   ci:
@@ -13,6 +15,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check Prisma Schema Parity
+        run: diff -u backend/prisma/schema.prisma newsIngestion/prisma/schema.prisma
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

@@ -24,7 +24,7 @@ import { userService } from '@/services';
  * @param {Function} [props.onRegister] Callback when the register link is clicked (e.g. to close a modal)
  * @param {boolean} [props.showBackLink=false] Whether to show the "Back to home" link
  */
-export function LoginForm({ titleId, onRegister, showBackLink = false }) {
+export function LoginForm({ titleId, onSuccess, onNavigateRegister, onRegister, showBackLink = false }) {
   // Form and UI state
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -55,14 +55,19 @@ export function LoginForm({ titleId, onRegister, showBackLink = false }) {
       const res = await userService.login(data);
       if (res?.data?.user) {
         login(res.data.user);
-        onRegister?.();
+        (onSuccess ?? onRegister)?.();
       }
-    } catch {
-      showToast(
-        'Serviço de autenticação temporariamente indisponível.',
-        'info',
-        'ℹ️',
-      );
+    } catch (err) {
+      const apiError = err?.response?.data?.error;
+      if (apiError) {
+        showToast(apiError, 'error', '⚠️');
+      } else {
+        showToast(
+          'Serviço de autenticação temporariamente indisponível.',
+          'info',
+          'ℹ️',
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +195,7 @@ export function LoginForm({ titleId, onRegister, showBackLink = false }) {
           {/* Link to Registration Page */}
           <p className="login-register-link">
             Não tem uma conta?{' '}
-            <a href="/register" onClick={onRegister}>
+            <a href="/register" onClick={onNavigateRegister ?? onRegister}>
               Cadastre-se
             </a>
           </p>

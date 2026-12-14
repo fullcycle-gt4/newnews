@@ -1,57 +1,63 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  IconBell,
-  IconBookmark,
-  IconCheck,
-  IconChevronRight,
-  IconLock,
-  IconMoon,
-  IconNews,
-  IconSettings,
-  IconSun,
-  IconUser,
+	IconBell,
+	IconBookmark,
+	IconCheck,
+	IconChevronRight,
+	IconLock,
+	IconMoon,
+	IconNews,
+	IconSettings,
+	IconSun,
+	IconUser,
 } from '@tabler/icons-react';
 import { Navbar } from '@/components/Navbar';
 import { NewsCard } from '@/components/NewsCard';
 import { ToastContainer } from '@/components/ToastContainer';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useNewsFeed } from '@/hooks';
+import { newsService, userService } from '@/services';
 import '@/components/Sidebar/Sidebar.css';
 import {
-  useBookmarksStore,
-  useThemeStore,
-  useToastStore,
-  useUserStore,
+	useBookmarksStore,
+	useThemeStore,
+	useToastStore,
+	useUserStore,
 } from '@/stores';
 import './ConfigPage.css';
 
 const preferenceKey = 'nn_preferences';
 const defaultPreferences = {
-  emailNotifications: true,
-  breakingNews: true,
-  compactView: false,
-  showReadArticles: true,
-  preferredCategories: ['Tecnologia', 'Brasil', 'Mundo'],
+	emailNotifications: true,
+	breakingNews: true,
+	compactView: false,
+	showReadArticles: true,
+	preferredCategories: ['Tecnologia', 'Brasil', 'Mundo'],
 };
 
 const categories = [
-  'Futebol',
-  'Tecnologia',
-  'Política',
-  'Economia',
-  'Mundo',
-  'Games',
-  'Entretenimento',
+	'Futebol',
+	'Tecnologia',
+	'Política',
+	'Economia',
+	'Mundo',
+	'Games',
+	'Entretenimento',
 ];
+const defaultCategoryOptions = categories.map((label) => ({
+	id: label,
+	name: label,
+	label,
+}));
 
 const categoryColors = {
-  Futebol: '#198754',
-  Tecnologia: '#0d6efd',
-  Política: '#dc3545',
-  Economia: '#fd7e14',
-  Mundo: '#6f42c1',
-  Games: '#d63384',
-  Entretenimento: '#20c997',
+	Futebol: '#198754',
+	Tecnologia: '#0d6efd',
+	Política: '#dc3545',
+	Economia: '#fd7e14',
+	Mundo: '#6f42c1',
+	Games: '#d63384',
+	Entretenimento: '#20c997',
 };
 
 /**
@@ -59,14 +65,14 @@ const categoryColors = {
  * @returns {Object} User preferences object
  */
 function readPreferences() {
-  try {
-    return {
-      ...defaultPreferences,
-      ...JSON.parse(localStorage.getItem(preferenceKey) || '{}'),
-    };
-  } catch {
-    return defaultPreferences;
-  }
+	try {
+		return {
+			...defaultPreferences,
+			...JSON.parse(localStorage.getItem(preferenceKey) || '{}'),
+		};
+	} catch {
+		return defaultPreferences;
+	}
 }
 
 /**
@@ -74,629 +80,833 @@ function readPreferences() {
  * Displays an icon, title, description, and accepts form controls as children.
  */
 function SettingRow({ icon, title, description, children }) {
-  return (
-    <div className="d-flex align-items-center gap-3 py-3 border-bottom">
-      <span
-        className="d-flex align-items-center justify-content-center rounded-3 bg-body-secondary text-secondary flex-shrink-0"
-        style={{ width: 34, height: 34 }}
-      >
-        {icon}
-      </span>
-      <div className="flex-grow-1">
-        <div className="fw-semibold small">{title}</div>
-        <div className="text-secondary small">{description}</div>
-      </div>
-      {children}
-    </div>
-  );
+	return (
+		<div className="d-flex align-items-center gap-3 py-3 border-bottom">
+			<span
+				className="d-flex align-items-center justify-content-center rounded-3 bg-body-secondary text-secondary flex-shrink-0"
+				style={{ width: 34, height: 34 }}
+			>
+				{icon}
+			</span>
+			<div className="flex-grow-1">
+				<div className="fw-semibold small">{title}</div>
+				<div className="text-secondary small">{description}</div>
+			</div>
+			{children}
+		</div>
+	);
 }
 
 const CONFIG_NAV_ITEMS = [
-  { id: 'profile', label: 'Meu perfil', icon: '👤' },
-  { id: 'favorites', label: 'Favoritos', icon: '🔖' },
-  { id: 'categories', label: 'Minhas categorias', icon: '⚙️' },
-  { id: 'settings', label: 'Configurações', icon: '🛠️' },
-  { id: 'privacy', label: 'Privacidade e segurança', icon: '🔒' },
+	{ id: 'profile', label: 'Meu perfil', icon: '👤' },
+	{ id: 'favorites', label: 'Favoritos', icon: '🔖' },
+	{ id: 'categories', label: 'Minhas categorias', icon: '⚙️' },
+	{ id: 'settings', label: 'Configurações', icon: '🛠️' },
+	{ id: 'privacy', label: 'Privacidade e segurança', icon: '🔒' },
 ];
 
 function ConfigurationNavItems({
-  activeSection,
-  onSelect,
-  isOffcanvas = false,
+	activeSection,
+	onSelect,
+	isOffcanvas = false,
 }) {
-  return CONFIG_NAV_ITEMS.map((item) => (
-    <button
-      key={item.id}
-      type="button"
-      {...(isOffcanvas ? { 'data-bs-dismiss': 'offcanvas' } : {})}
-      onClick={() => onSelect(item.id)}
-      className={`sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium ${
-        activeSection === item.id
-          ? 'active bg-primary text-white'
-          : 'text-secondary'
-      }`}
-    >
-      <span style={{ fontSize: '1rem', width: 20, textAlign: 'center' }}>
-        {item.icon}
-      </span>
-      <span style={{ fontSize: '0.875rem' }}>{item.label}</span>
-    </button>
-  ));
+	return CONFIG_NAV_ITEMS.map((item) => (
+		<button
+			key={item.id}
+			type="button"
+			{...(isOffcanvas ? { 'data-bs-dismiss': 'offcanvas' } : {})}
+			onClick={() => onSelect(item.id)}
+			className={`sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium ${
+				activeSection === item.id
+					? 'active bg-primary text-white'
+					: 'text-secondary'
+			}`}
+		>
+			<span style={{ fontSize: '1rem', width: 20, textAlign: 'center' }}>
+				{item.icon}
+			</span>
+			<span style={{ fontSize: '0.875rem' }}>{item.label}</span>
+		</button>
+	));
 }
 
 /**
  * User configuration and preferences management page.
  * Handles user profile display, bookmarked articles, preferred news categories, and display preferences.
- * Preferences are automatically synchronized with localStorage for persistent client state across sessions.
+ * Authenticated settings synchronize with the API; visitors keep preferences in localStorage.
  */
 export function ConfigPage() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const user = useUserStore((state) => state.user);
-  const logout = useUserStore((state) => state.logout);
-  const bookmarkedArticleIds = useBookmarksStore(
-    (state) => state.bookmarkedArticleIds,
-  );
-  const readArticleIds = useBookmarksStore((state) => state.readArticleIds);
-  const markArticleAsRead = useBookmarksStore(
-    (state) => state.markArticleAsRead,
-  );
-  const toggleArticleBookmark = useBookmarksStore(
-    (state) => state.toggleArticleBookmark,
-  );
-  const isDarkMode = useThemeStore((state) => state.isDarkMode);
-  const toggleDarkMode = useThemeStore((state) => state.toggleDarkMode);
-  const showToastNotification = useToastStore(
-    (state) => state.showToastNotification,
-  );
-  const [preferences, setPreferences] = useState(readPreferences);
-  const requestedSection = searchParams.get('section');
-  const initialSection = CONFIG_NAV_ITEMS.some(
-    (item) => item.id === requestedSection,
-  )
-    ? requestedSection
-    : 'categories';
-  const [activeSection, setActiveSection] = useState(initialSection);
-  const { articlesList, isLoading: isLoadingFavorites } = useNewsFeed({
-    navSelectedCategory: null,
-    searchQuery: '',
-    bookmarkedArticleIds,
-  });
+	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+	const user = useUserStore((state) => state.user);
+	const setAuthenticatedUser = useUserStore((state) => state.login);
+	const logout = useUserStore((state) => state.logout);
+	const bookmarkedArticleIds = useBookmarksStore(
+		(state) => state.bookmarkedArticleIds,
+	);
+	const readArticleIds = useBookmarksStore((state) => state.readArticleIds);
+	const bookmarkedArticles = useBookmarksStore(
+		(state) => state.bookmarkedArticles,
+	);
+	const isSyncingBookmarks = useBookmarksStore((state) => state.isSyncing);
+	const markArticleAsRead = useBookmarksStore(
+		(state) => state.markArticleAsRead,
+	);
+	const toggleArticleBookmark = useBookmarksStore(
+		(state) => state.toggleArticleBookmark,
+	);
+	const isDarkMode = useThemeStore((state) => state.isDarkMode);
+	const toggleDarkMode = useThemeStore((state) => state.toggleDarkMode);
+	const setTheme = useThemeStore((state) => state.setTheme);
+	const showToastNotification = useToastStore(
+		(state) => state.showToastNotification,
+	);
+	const userId = user?.id ?? null;
+	const [preferences, setPreferences] = useState(readPreferences);
+	const [categoryOptions, setCategoryOptions] = useState(
+		defaultCategoryOptions,
+	);
+	const [preferencesOwner, setPreferencesOwner] = useState(null);
+	const preferencesLoaded = preferencesOwner === (userId || 'guest');
+	const [profileForm, setProfileForm] = useState({
+		userId,
+		name: user?.name || '',
+		email: user?.email || '',
+	});
+	const profile =
+		profileForm.userId === userId
+			? { name: profileForm.name, email: profileForm.email }
+			: { name: user?.name || '', email: user?.email || '' };
+	const [isSavingProfile, setIsSavingProfile] = useState(false);
+	const preferenceSaveQueue = useRef(Promise.resolve());
+	const requestedSection = searchParams.get('section');
+	const initialSection = CONFIG_NAV_ITEMS.some(
+		(item) => item.id === requestedSection,
+	)
+		? requestedSection
+		: 'categories';
+	const [activeSection, setActiveSection] = useState(initialSection);
+	const { articlesList, isLoading: isLoadingGuestFavorites } = useNewsFeed({
+		navSelectedCategory: null,
+		searchQuery: '',
+		bookmarkedArticleIds,
+	});
 
-  const favoriteArticles = articlesList.filter((article) =>
-    bookmarkedArticleIds.has(article.id),
-  );
+	const favoriteArticles = user
+		? bookmarkedArticles
+		: articlesList.filter((article) => bookmarkedArticleIds.has(article.id));
+	const isLoadingFavorites = user
+		? isSyncingBookmarks
+		: isLoadingGuestFavorites;
 
-  useEffect(() => {
-    localStorage.setItem(preferenceKey, JSON.stringify(preferences));
-  }, [preferences]);
+	useEffect(() => {
+		let active = true;
 
-  useEffect(() => {
-    if (CONFIG_NAV_ITEMS.some((item) => item.id === requestedSection)) {
-      setActiveSection(requestedSection);
-    }
-  }, [requestedSection]);
+		async function loadPreferences() {
+			if (userId) {
+				try {
+					const response = await userService.getPreferences();
+					if (!active) return;
+					const {
+						preferences: saved,
+						categories: savedCategories,
+						followedCategoryIds,
+					} = response.data;
+					setCategoryOptions(savedCategories);
+					setPreferences({
+						emailNotifications: saved.emailNotifications,
+						breakingNews: saved.breakingNews,
+						compactView: saved.compactView,
+						showReadArticles: saved.showReadArticles,
+						preferredCategories: followedCategoryIds,
+					});
+					setTheme(saved.theme);
+					setPreferencesOwner(userId);
+				} catch (error) {
+					showToastNotification(
+						error?.response?.data?.error ||
+							'Não foi possível carregar suas preferências.',
+						'error',
+						'⚠️',
+					);
+				}
+				return;
+			}
 
-  /**
-   * Updates a specific user preference setting
-   */
-  const updatePreference = (key, value) => {
-    setPreferences((current) => ({ ...current, [key]: value }));
-  };
+			setPreferences(readPreferences());
+			try {
+				const response = await newsService.getCategories();
+				if (active && response.data.length > 0)
+					setCategoryOptions(response.data);
+			} catch {
+				// The static options keep the guest settings usable while offline.
+			} finally {
+				if (active) setPreferencesOwner('guest');
+			}
+		}
 
-  /**
-   * Toggles selection of preferred news categories
-   */
-  const toggleCategory = (category) => {
-    const selected = preferences.preferredCategories.includes(category);
-    updatePreference(
-      'preferredCategories',
-      selected
-        ? preferences.preferredCategories.filter((item) => item !== category)
-        : [...preferences.preferredCategories, category],
-    );
-  };
+		loadPreferences();
+		return () => {
+			active = false;
+		};
+	}, [userId, setTheme, showToastNotification]);
 
-  /**
-   * Clears local preferences and resets to defaults
-   */
-  const handleResetPreferences = () => {
-    localStorage.removeItem(preferenceKey);
-    setPreferences({ ...defaultPreferences });
-    showToastNotification('Preferências restauradas.', 'info', '↺');
-  };
+	useEffect(() => {
+		if (!preferencesLoaded) return undefined;
+		if (!userId) {
+			localStorage.setItem(preferenceKey, JSON.stringify(preferences));
+			return undefined;
+		}
 
-  /**
-   * Handles opening an article, tracking it as read, and navigating to its page
-   */
-  const handleOpenArticle = (article) => {
-    markArticleAsRead(article.id);
-    navigate(`/news?id=${article.id}`);
-  };
+		const timeout = setTimeout(() => {
+			const payload = {
+				emailNotifications: preferences.emailNotifications,
+				breakingNews: preferences.breakingNews,
+				compactView: preferences.compactView,
+				showReadArticles: preferences.showReadArticles,
+				theme: isDarkMode ? 'dark' : 'light',
+				categoryIds: preferences.preferredCategories,
+			};
+			preferenceSaveQueue.current = preferenceSaveQueue.current
+				.catch(() => undefined)
+				.then(() => userService.updatePreferences(payload))
+				.catch((error) => {
+					showToastNotification(
+						error?.response?.data?.error ||
+							'Não foi possível salvar suas preferências.',
+						'error',
+						'⚠️',
+					);
+				});
+		}, 350);
+		return () => clearTimeout(timeout);
+	}, [
+		preferences,
+		preferencesLoaded,
+		userId,
+		isDarkMode,
+		showToastNotification,
+	]);
 
-  return (
-    <div className="vh-100 d-flex flex-column overflow-hidden">
-      <Navbar />
-      <div
-        id="sidebarOffcanvas"
-        className="offcanvas offcanvas-start"
-        tabIndex={-1}
-        aria-labelledby="configSidebarOffcanvasLabel"
-        style={{ width: 240 }}
-      >
-        <div
-          className="offcanvas-header border-bottom py-2"
-          style={{ backgroundColor: 'var(--nn-navbar-bg)' }}
-        >
-          <div className="d-flex align-items-center gap-2">
-            <div
-              className="d-flex align-items-center justify-content-center rounded-2 bg-primary"
-              style={{ width: 28, height: 28 }}
-            >
-              <IconNews size={16} color="white" />
-            </div>
-            <span
-              id="configSidebarOffcanvasLabel"
-              className="fw-bold text-white"
-              style={{
-                fontSize: '0.95rem',
-                letterSpacing: '-0.3px',
-              }}
-            >
-              NEW <span className="text-primary">NEWS</span>
-            </span>
-          </div>
-          <button
-            type="button"
-            className="btn-close btn-close-white"
-            data-bs-dismiss="offcanvas"
-            aria-label="Fechar"
-          />
-        </div>
-        <div className="offcanvas-body p-2 d-flex flex-column h-100 overflow-hidden">
-          <p
-            className="text-uppercase text-secondary fw-semibold px-2 pt-1 pb-1 mb-1"
-            style={{ fontSize: '0.68rem', letterSpacing: '0.08em' }}
-          >
-            Menu de configurações
-          </p>
-          <nav
-            className="sidebar-nav-scroll px-2 pb-2"
-            aria-label="Seções de configurações"
-          >
-            <ConfigurationNavItems
-              activeSection={activeSection}
-              onSelect={setActiveSection}
-              isOffcanvas
-            />
-          </nav>
-          <div className="mt-auto px-2">
-            <div className="sidebar-divider mx-2 my-2" />
-            <button
-              type="button"
-              className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 text-decoration-none fw-medium text-secondary"
-              onClick={async () => {
-                await logout();
-                showToastNotification('Sessão encerrada.', 'info', '↪');
-              }}
-            >
-              <span style={{ width: 20, textAlign: 'center' }}>🚪</span>
-              <span>Sair</span>
-            </button>
-          </div>
-        </div>
-      </div>
-      <div
-        className="d-flex flex-grow-1 min-vh-0 overflow-hidden"
-        style={{ backgroundColor: 'var(--bs-body-bg)' }}
-      >
-        <aside
-          id="sidebar-desktop"
-          className="sidebar d-none d-md-flex flex-column border-end"
-          style={{ width: 220 }}
-        >
-          <p
-            className="text-uppercase text-secondary fw-semibold px-3 pt-3 pb-1 mb-0 flex-shrink-0"
-            style={{ fontSize: '0.68rem', letterSpacing: '0.08em' }}
-          >
-            Menu de configurações
-          </p>
-          <nav
-            className="sidebar-nav-scroll px-2 pb-2"
-            aria-label="Seções de configurações"
-          >
-            <ConfigurationNavItems
-              activeSection={activeSection}
-              onSelect={setActiveSection}
-            />
-          </nav>
-          <div className="sidebar-bottom-section px-2 mt-auto flex-shrink-0">
-            <div className="sidebar-divider mx-2 my-2" />
-            <button
-              type="button"
-              className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium text-secondary"
-              onClick={async () => {
-                await logout();
-                showToastNotification('Sessão encerrada.', 'info', '↪');
-              }}
-            >
-              <span style={{ width: 20, textAlign: 'center' }}>🚪</span>
-              <span>Sair</span>
-            </button>
-            <a
-              className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium text-secondary"
-              href="/"
-            >
-              <span style={{ width: 20, textAlign: 'center' }}>🏠</span>
-              <span>Voltar ao início</span>
-            </a>
-          </div>
-        </aside>
-        <main
-          id="config-page"
-          className="flex-grow-1 overflow-y-auto p-4 d-flex flex-column"
-          style={{ backgroundColor: 'var(--bs-body-bg)' }}
-        >
-          <section
-            id="profile"
-            className="rounded-3 p-4 mb-4 border text-body shadow-sm"
-            style={{
-              order: -1,
-              backgroundColor: 'var(--bs-card-bg)',
-            }}
-          >
-            <div className="d-flex align-items-center gap-3">
-              <div
-                className="rounded-circle d-flex align-items-center justify-content-center bg-primary text-white fw-bold fs-4 flex-shrink-0"
-                style={{ width: 58, height: 58 }}
-              >
-                {(user?.name?.trim()?.[0] || 'U').toUpperCase()}
-              </div>
-              <div>
-                <h2 className="h5 mb-1">{user?.name || 'Usuário'}</h2>
-                <div className="small opacity-75">
-                  {user?.email || 'usuario@exemplo.com'}
-                </div>
-              </div>
-            </div>
-          </section>
+	useEffect(() => {
+		if (CONFIG_NAV_ITEMS.some((item) => item.id === requestedSection)) {
+			setActiveSection(requestedSection);
+		}
+	}, [requestedSection]);
 
-          <div className="row g-4">
-            <div
-              className="col-12"
-              style={{
-                display: activeSection === 'profile' ? 'block' : 'none',
-              }}
-            >
-              <section
-                id="profile-reading"
-                className="overflow-hidden border rounded-3 shadow-sm"
-                style={{ backgroundColor: 'var(--bs-card-bg)' }}
-              >
-                <div
-                  className="d-flex align-items-start gap-3 p-3 border-bottom"
-                  style={{
-                    backgroundColor: 'var(--bs-card-bg)',
-                  }}
-                >
-                  <IconUser size={19} className="text-primary" />
-                  <div>
-                    <h2 className="h6 mb-1">Perfil e leitura</h2>
-                    <p className="text-secondary small mb-0">
-                      Escolha como as notícias aparecem para você.
-                    </p>
-                  </div>
-                </div>
-                <div className="px-3">
-                  <SettingRow
-                    icon={<IconBookmark size={18} />}
-                    title="Mostrar notícias já lidas"
-                    description="Mantenha artigos lidos disponíveis no feed."
-                  >
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      checked={preferences.showReadArticles}
-                      onChange={(event) =>
-                        updatePreference(
-                          'showReadArticles',
-                          event.target.checked,
-                        )
-                      }
-                      aria-label="Mostrar notícias já lidas"
-                    />
-                  </SettingRow>
-                  <SettingRow
-                    icon={<IconSettings size={18} />}
-                    title="Visualização compacta"
-                    description="Exiba mais manchetes em cada tela."
-                  >
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      checked={preferences.compactView}
-                      onChange={(event) =>
-                        updatePreference('compactView', event.target.checked)
-                      }
-                      aria-label="Visualização compacta"
-                    />
-                  </SettingRow>
-                </div>
-              </section>
-            </div>
+	/**
+	 * Updates a specific user preference setting
+	 */
+	const updatePreference = (key, value) => {
+		setPreferences((current) => ({ ...current, [key]: value }));
+	};
 
-            <div
-              className="col-12"
-              style={{
-                display: activeSection === 'settings' ? 'block' : 'none',
-              }}
-            >
-              <section
-                id="appearance"
-                className="overflow-hidden border rounded-3 shadow-sm"
-                style={{ backgroundColor: 'var(--bs-card-bg)' }}
-              >
-                <div
-                  className="d-flex align-items-start gap-3 p-3 border-bottom"
-                  style={{
-                    backgroundColor: 'var(--bs-card-bg)',
-                  }}
-                >
-                  {isDarkMode ? (
-                    <IconMoon size={19} className="text-primary" />
-                  ) : (
-                    <IconSun size={19} className="text-primary" />
-                  )}
-                  <div>
-                    <h2 className="h6 mb-1">Aparência</h2>
-                    <p className="text-secondary small mb-0">
-                      Ajuste o conforto visual da leitura.
-                    </p>
-                  </div>
-                </div>
-                <div className="px-3">
-                  <SettingRow
-                    icon={
-                      isDarkMode ? (
-                        <IconMoon size={18} />
-                      ) : (
-                        <IconSun size={18} />
-                      )
-                    }
-                    title={isDarkMode ? 'Modo escuro' : 'Modo claro'}
-                    description="Alterne o tema da interface."
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
-                      onClick={toggleDarkMode}
-                    >
-                      {isDarkMode ? 'Claro' : 'Escuro'}
-                      <IconChevronRight size={15} />
-                    </button>
-                  </SettingRow>
-                </div>
-              </section>
-            </div>
+	/**
+	 * Toggles selection of preferred news categories
+	 */
+	const toggleCategory = (category) => {
+		const value = user ? category.id : category.label;
+		const selected = preferences.preferredCategories.includes(value);
+		updatePreference(
+			'preferredCategories',
+			selected
+				? preferences.preferredCategories.filter((item) => item !== value)
+				: [...preferences.preferredCategories, value],
+		);
+	};
 
-            <div
-              className="col-12"
-              style={{
-                display: activeSection === 'settings' ? 'block' : 'none',
-              }}
-            >
-              <section
-                id="notifications"
-                className="overflow-hidden border rounded-3 shadow-sm"
-                style={{ backgroundColor: 'var(--bs-card-bg)' }}
-              >
-                <div
-                  className="d-flex align-items-start gap-3 p-3 border-bottom"
-                  style={{
-                    backgroundColor: 'var(--bs-card-bg)',
-                  }}
-                >
-                  <IconBell size={19} className="text-primary" />
-                  <div>
-                    <h2 className="h6 mb-1">Notificações</h2>
-                    <p className="text-secondary small mb-0">
-                      Decida quais alertas deseja receber.
-                    </p>
-                  </div>
-                </div>
-                <div className="px-3">
-                  <SettingRow
-                    icon={<IconBell size={18} />}
-                    title="Resumo por e-mail"
-                    description="Receba uma seleção diária das principais notícias."
-                  >
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      checked={preferences.emailNotifications}
-                      onChange={(event) =>
-                        updatePreference(
-                          'emailNotifications',
-                          event.target.checked,
-                        )
-                      }
-                      aria-label="Resumo por e-mail"
-                    />
-                  </SettingRow>
-                  <SettingRow
-                    icon={<IconBell size={18} />}
-                    title="Últimas notícias"
-                    description="Seja avisado quando algo importante acontecer."
-                  >
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      checked={preferences.breakingNews}
-                      onChange={(event) =>
-                        updatePreference('breakingNews', event.target.checked)
-                      }
-                      aria-label="Últimas notícias"
-                    />
-                  </SettingRow>
-                </div>
-              </section>
-            </div>
+	/**
+	 * Clears local preferences and resets to defaults
+	 */
+	const handleResetPreferences = () => {
+		if (!user) localStorage.removeItem(preferenceKey);
+		const categoryDefaults = user
+			? categoryOptions
+					.filter(
+						(category) =>
+							defaultPreferences.preferredCategories.includes(category.name) ||
+							defaultPreferences.preferredCategories.includes(category.label),
+					)
+					.map((category) => category.id)
+			: [...defaultPreferences.preferredCategories];
+		setPreferences({
+			...defaultPreferences,
+			preferredCategories: categoryDefaults,
+		});
+		showToastNotification('Preferências restauradas.', 'info', '↺');
+	};
 
-            <div
-              className="col-12"
-              style={{
-                display: activeSection === 'categories' ? 'block' : 'none',
-              }}
-            >
-              <section
-                id="topics"
-                className="overflow-hidden border rounded-3 shadow-sm"
-                style={{ backgroundColor: 'var(--bs-card-bg)' }}
-              >
-                <div
-                  className="d-flex align-items-start gap-3 p-3 border-bottom"
-                  style={{
-                    backgroundColor: 'var(--bs-card-bg)',
-                  }}
-                >
-                  <IconBookmark size={19} className="text-primary" />
-                  <div>
-                    <h2 className="h6 mb-1">Categorias favoritas</h2>
-                    <p className="text-secondary small mb-0">
-                      Escolha os assuntos que deseja acompanhar.
-                    </p>
-                  </div>
-                </div>
-                <div className="d-flex flex-wrap gap-2 px-3 pt-3 pb-3">
-                  {categories.map((category) => {
-                    const isSelected =
-                      preferences.preferredCategories.includes(category);
-                    return (
-                      <button
-                        key={category}
-                        type="button"
-                        className="btn btn-sm rounded-pill"
-                        style={{
-                          color: categoryColors[category],
-                          borderColor: categoryColors[category],
-                          backgroundColor: isSelected
-                            ? `${categoryColors[category]}18`
-                            : 'transparent',
-                        }}
-                        onClick={() => toggleCategory(category)}
-                      >
-                        {isSelected && <IconCheck size={14} className="me-1" />}
-                        {category}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            </div>
+	const handleProfileSubmit = async (event) => {
+		event.preventDefault();
+		if (!user) return;
+		setIsSavingProfile(true);
+		try {
+			const response = await userService.updateProfile({
+				name: profile.name,
+				email: profile.email,
+			});
+			setAuthenticatedUser(response.data.user);
+			showToastNotification('Perfil atualizado.', 'success', '✓');
+		} catch (error) {
+			showToastNotification(
+				error?.response?.data?.error || 'Não foi possível atualizar o perfil.',
+				'error',
+				'⚠️',
+			);
+		} finally {
+			setIsSavingProfile(false);
+		}
+	};
+	/**
+	 * Handles opening an article, tracking it as read, and navigating to its page
+	 */
+	const handleOpenArticle = (article) => {
+		markArticleAsRead(article.id);
+		navigate(`/news?id=${article.id}`);
+	};
 
-            <div
-              className="col-12"
-              style={{
-                display: activeSection === 'favorites' ? 'block' : 'none',
-              }}
-            >
-              <section
-                id="favorites"
-                className="overflow-hidden border rounded-3 shadow-sm"
-                style={{ backgroundColor: 'var(--bs-card-bg)' }}
-              >
-                <div
-                  className="d-flex align-items-start gap-3 p-3 border-bottom"
-                  style={{
-                    backgroundColor: 'var(--bs-card-bg)',
-                  }}
-                >
-                  <IconBookmark size={19} className="text-primary" />
-                  <div>
-                    <h2 className="h6 mb-1">Meus favoritos</h2>
-                    <p className="text-secondary small mb-0">
-                      Notícias que você salvou para ler depois.
-                    </p>
-                  </div>
-                  <span className="badge text-bg-primary rounded-pill ms-auto">
-                    {bookmarkedArticleIds.size}
-                  </span>
-                </div>
-                <div className="p-3">
-                  {isLoadingFavorites ? (
-                    <div className="text-secondary small py-3">
-                      Carregando favoritos...
-                    </div>
-                  ) : favoriteArticles.length === 0 ? (
-                    <div className="config-empty-state text-center py-4">
-                      <IconBookmark size={30} className="text-secondary mb-2" />
-                      <p className="fw-semibold mb-1">Nenhum favorito ainda</p>
-                      <p className="text-secondary small mb-0">
-                        Salve uma notícia no feed para encontrá-la aqui.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-                      {favoriteArticles.map((article) => (
-                        <div className="col" key={article.id}>
-                          <NewsCard
-                            article={article}
-                            isRead={readArticleIds.has(article.id)}
-                            isBookmarked
-                            onSelectArticle={handleOpenArticle}
-                            onToggleBookmark={toggleArticleBookmark}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </section>
-            </div>
+	return (
+		<div className="vh-100 d-flex flex-column overflow-hidden">
+			<Navbar />
+			<div
+				id="sidebarOffcanvas"
+				className="offcanvas offcanvas-start"
+				tabIndex={-1}
+				aria-labelledby="configSidebarOffcanvasLabel"
+				style={{ width: 240 }}
+			>
+				<div
+					className="offcanvas-header border-bottom py-2"
+					style={{ backgroundColor: 'var(--nn-navbar-bg)' }}
+				>
+					<div className="d-flex align-items-center gap-2">
+						<div
+							className="d-flex align-items-center justify-content-center rounded-2 bg-primary"
+							style={{ width: 28, height: 28 }}
+						>
+							<IconNews size={16} color="white" />
+						</div>
+						<span
+							id="configSidebarOffcanvasLabel"
+							className="fw-bold text-white"
+							style={{
+								fontSize: '0.95rem',
+								letterSpacing: '-0.3px',
+							}}
+						>
+							NEW <span className="text-primary">NEWS</span>
+						</span>
+					</div>
+					<button
+						type="button"
+						className="btn-close btn-close-white"
+						data-bs-dismiss="offcanvas"
+						aria-label="Fechar"
+					/>
+				</div>
+				<div className="offcanvas-body p-2 d-flex flex-column h-100 overflow-hidden">
+					<p
+						className="text-uppercase text-secondary fw-semibold px-2 pt-1 pb-1 mb-1"
+						style={{ fontSize: '0.68rem', letterSpacing: '0.08em' }}
+					>
+						Menu de configurações
+					</p>
+					<nav
+						className="sidebar-nav-scroll px-2 pb-2"
+						aria-label="Seções de configurações"
+					>
+						<ConfigurationNavItems
+							activeSection={activeSection}
+							onSelect={setActiveSection}
+							isOffcanvas
+						/>
+					</nav>
+					<div className="mt-auto px-2">
+						<div className="sidebar-divider mx-2 my-2" />
+						<button
+							type="button"
+							className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 text-decoration-none fw-medium text-secondary"
+							onClick={async () => {
+								await logout();
+								showToastNotification('Sessão encerrada.', 'info', '↪');
+							}}
+						>
+							<span style={{ width: 20, textAlign: 'center' }}>🚪</span>
+							<span>Sair</span>
+						</button>
+					</div>
+				</div>
+			</div>
+			<div
+				className="d-flex flex-grow-1 min-vh-0 overflow-hidden"
+				style={{ backgroundColor: 'var(--bs-body-bg)' }}
+			>
+				<aside
+					id="sidebar-desktop"
+					className="sidebar d-none d-md-flex flex-column border-end"
+					style={{ width: 220 }}
+				>
+					<p
+						className="text-uppercase text-secondary fw-semibold px-3 pt-3 pb-1 mb-0 flex-shrink-0"
+						style={{ fontSize: '0.68rem', letterSpacing: '0.08em' }}
+					>
+						Menu de configurações
+					</p>
+					<nav
+						className="sidebar-nav-scroll px-2 pb-2"
+						aria-label="Seções de configurações"
+					>
+						<ConfigurationNavItems
+							activeSection={activeSection}
+							onSelect={setActiveSection}
+						/>
+					</nav>
+					<div className="sidebar-bottom-section px-2 mt-auto flex-shrink-0">
+						<div className="sidebar-divider mx-2 my-2" />
+						<button
+							type="button"
+							className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium text-secondary"
+							onClick={async () => {
+								await logout();
+								showToastNotification('Sessão encerrada.', 'info', '↪');
+							}}
+						>
+							<span style={{ width: 20, textAlign: 'center' }}>🚪</span>
+							<span>Sair</span>
+						</button>
+						<a
+							className="sidebar-item btn btn-link w-100 text-start d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-1 text-decoration-none fw-medium text-secondary"
+							href="/"
+						>
+							<span style={{ width: 20, textAlign: 'center' }}>🏠</span>
+							<span>Voltar ao início</span>
+						</a>
+					</div>
+				</aside>
+				<main
+					id="config-page"
+					className="flex-grow-1 overflow-y-auto p-4 d-flex flex-column"
+					style={{ backgroundColor: 'var(--bs-body-bg)' }}
+				>
+					<section
+						id="profile"
+						className="rounded-3 p-4 mb-4 border text-body shadow-sm"
+						style={{
+							order: -1,
+							backgroundColor: 'var(--bs-card-bg)',
+						}}
+					>
+						<form onSubmit={handleProfileSubmit}>
+							<div className="d-flex align-items-center gap-3 mb-3">
+								<div
+									className="rounded-circle d-flex align-items-center justify-content-center bg-primary text-white fw-bold fs-4 flex-shrink-0"
+									style={{ width: 58, height: 58 }}
+								>
+									{(profile.name.trim()[0] || 'U').toUpperCase()}
+								</div>
+								<div>
+									<h2 className="h5 mb-1">{user?.name || 'Visitante'}</h2>
+									<div className="small opacity-75">
+										{user?.email || 'Entre na sua conta para editar o perfil.'}
+									</div>
+								</div>
+							</div>
+							{user && (
+								<div className="row g-3 align-items-end">
+									<div className="col-12 col-md-5">
+										<label className="form-label small" htmlFor="profile-name">
+											Nome
+										</label>
+										<input
+											id="profile-name"
+											className="form-control"
+											value={profile.name}
+											onChange={(event) =>
+												setProfileForm((current) => ({
+													...current,
+													userId,
+													name: event.target.value,
+												}))
+											}
+											minLength={2}
+											maxLength={100}
+											required
+										/>
+									</div>
+									<div className="col-12 col-md-5">
+										<label className="form-label small" htmlFor="profile-email">
+											E-mail
+										</label>
+										<input
+											id="profile-email"
+											type="email"
+											className="form-control"
+											value={profile.email}
+											onChange={(event) =>
+												setProfileForm((current) => ({
+													...current,
+													userId,
+													email: event.target.value,
+												}))
+											}
+											required
+										/>
+									</div>
+									<div className="col-12 col-md-2">
+										<button
+											className="btn btn-primary w-100"
+											type="submit"
+											disabled={isSavingProfile}
+										>
+											{isSavingProfile ? 'Salvando...' : 'Salvar'}
+										</button>
+									</div>
+								</div>
+							)}
+						</form>
+					</section>
 
-            <div
-              className="col-12"
-              style={{
-                display: activeSection === 'privacy' ? 'block' : 'none',
-              }}
-            >
-              <section
-                id="privacy"
-                className="overflow-hidden border rounded-3 shadow-sm"
-                style={{ backgroundColor: 'var(--bs-card-bg)' }}
-              >
-                <div
-                  className="d-flex align-items-start gap-3 p-3 border-bottom"
-                  style={{
-                    backgroundColor: 'var(--bs-card-bg)',
-                  }}
-                >
-                  <IconLock size={19} className="text-primary" />
-                  <div>
-                    <h2 className="h6 mb-1">Privacidade e segurança</h2>
-                    <p className="text-secondary small mb-0">
-                      Controle sua conta e seus dados de leitura.
-                    </p>
-                  </div>
-                </div>
-                <div className="d-flex align-items-center justify-content-between gap-3 px-3 pt-3 pb-3">
-                  <div className="small text-secondary">
-                    Seus dados de preferências ficam salvos neste dispositivo.
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={handleResetPreferences}
-                  >
-                    Gerenciar dados
-                  </button>
-                </div>
-              </section>
-            </div>
-          </div>
-        </main>
-      </div>
-      <ToastContainer />
-    </div>
-  );
+					<div className="row g-4">
+						<div
+							className="col-12"
+							style={{
+								display: activeSection === 'profile' ? 'block' : 'none',
+							}}
+						>
+							<section
+								id="profile-reading"
+								className="overflow-hidden border rounded-3 shadow-sm"
+								style={{ backgroundColor: 'var(--bs-card-bg)' }}
+							>
+								<div
+									className="d-flex align-items-start gap-3 p-3 border-bottom"
+									style={{
+										backgroundColor: 'var(--bs-card-bg)',
+									}}
+								>
+									<IconUser size={19} className="text-primary" />
+									<div>
+										<h2 className="h6 mb-1">Perfil e leitura</h2>
+										<p className="text-secondary small mb-0">
+											Escolha como as notícias aparecem para você.
+										</p>
+									</div>
+								</div>
+								<div className="px-3">
+									<SettingRow
+										icon={<IconBookmark size={18} />}
+										title="Mostrar notícias já lidas"
+										description="Mantenha artigos lidos disponíveis no feed."
+									>
+										<input
+											className="form-check-input"
+											type="checkbox"
+											checked={preferences.showReadArticles}
+											onChange={(event) =>
+												updatePreference(
+													'showReadArticles',
+													event.target.checked,
+												)
+											}
+											aria-label="Mostrar notícias já lidas"
+										/>
+									</SettingRow>
+									<SettingRow
+										icon={<IconSettings size={18} />}
+										title="Visualização compacta"
+										description="Exiba mais manchetes em cada tela."
+									>
+										<input
+											className="form-check-input"
+											type="checkbox"
+											checked={preferences.compactView}
+											onChange={(event) =>
+												updatePreference('compactView', event.target.checked)
+											}
+											aria-label="Visualização compacta"
+										/>
+									</SettingRow>
+								</div>
+							</section>
+						</div>
+
+						<div
+							className="col-12"
+							style={{
+								display: activeSection === 'settings' ? 'block' : 'none',
+							}}
+						>
+							<section
+								id="appearance"
+								className="overflow-hidden border rounded-3 shadow-sm"
+								style={{ backgroundColor: 'var(--bs-card-bg)' }}
+							>
+								<div
+									className="d-flex align-items-start gap-3 p-3 border-bottom"
+									style={{
+										backgroundColor: 'var(--bs-card-bg)',
+									}}
+								>
+									{isDarkMode ? (
+										<IconMoon size={19} className="text-primary" />
+									) : (
+										<IconSun size={19} className="text-primary" />
+									)}
+									<div>
+										<h2 className="h6 mb-1">Aparência</h2>
+										<p className="text-secondary small mb-0">
+											Ajuste o conforto visual da leitura.
+										</p>
+									</div>
+								</div>
+								<div className="px-3">
+									<SettingRow
+										icon={
+											isDarkMode ? (
+												<IconMoon size={18} />
+											) : (
+												<IconSun size={18} />
+											)
+										}
+										title={isDarkMode ? 'Modo escuro' : 'Modo claro'}
+										description="Alterne o tema da interface."
+									>
+										<button
+											type="button"
+											className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
+											onClick={toggleDarkMode}
+										>
+											{isDarkMode ? 'Claro' : 'Escuro'}
+											<IconChevronRight size={15} />
+										</button>
+									</SettingRow>
+								</div>
+							</section>
+						</div>
+
+						<div
+							className="col-12"
+							style={{
+								display: activeSection === 'settings' ? 'block' : 'none',
+							}}
+						>
+							<section
+								id="notifications"
+								className="overflow-hidden border rounded-3 shadow-sm"
+								style={{ backgroundColor: 'var(--bs-card-bg)' }}
+							>
+								<div
+									className="d-flex align-items-start gap-3 p-3 border-bottom"
+									style={{
+										backgroundColor: 'var(--bs-card-bg)',
+									}}
+								>
+									<IconBell size={19} className="text-primary" />
+									<div>
+										<h2 className="h6 mb-1">Notificações</h2>
+										<p className="text-secondary small mb-0">
+											Decida quais alertas deseja receber.
+										</p>
+									</div>
+								</div>
+								<div className="px-3">
+									<SettingRow
+										icon={<IconBell size={18} />}
+										title="Resumo por e-mail"
+										description="Receba uma seleção diária das principais notícias."
+									>
+										<input
+											className="form-check-input"
+											type="checkbox"
+											checked={preferences.emailNotifications}
+											onChange={(event) =>
+												updatePreference(
+													'emailNotifications',
+													event.target.checked,
+												)
+											}
+											aria-label="Resumo por e-mail"
+										/>
+									</SettingRow>
+									<SettingRow
+										icon={<IconBell size={18} />}
+										title="Últimas notícias"
+										description="Seja avisado quando algo importante acontecer."
+									>
+										<input
+											className="form-check-input"
+											type="checkbox"
+											checked={preferences.breakingNews}
+											onChange={(event) =>
+												updatePreference('breakingNews', event.target.checked)
+											}
+											aria-label="Últimas notícias"
+										/>
+									</SettingRow>
+								</div>
+							</section>
+						</div>
+
+						<div
+							className="col-12"
+							style={{
+								display: activeSection === 'categories' ? 'block' : 'none',
+							}}
+						>
+							<section
+								id="topics"
+								className="overflow-hidden border rounded-3 shadow-sm"
+								style={{ backgroundColor: 'var(--bs-card-bg)' }}
+							>
+								<div
+									className="d-flex align-items-start gap-3 p-3 border-bottom"
+									style={{
+										backgroundColor: 'var(--bs-card-bg)',
+									}}
+								>
+									<IconBookmark size={19} className="text-primary" />
+									<div>
+										<h2 className="h6 mb-1">Categorias favoritas</h2>
+										<p className="text-secondary small mb-0">
+											Escolha os assuntos que deseja acompanhar.
+										</p>
+									</div>
+								</div>
+								<div className="d-flex flex-wrap gap-2 px-3 pt-3 pb-3">
+									{categoryOptions.map((category) => {
+										const categoryLabel = category.label || category.name;
+										const categoryValue = user ? category.id : categoryLabel;
+										const isSelected =
+											preferences.preferredCategories.includes(categoryValue);
+										const color = categoryColors[categoryLabel] || '#0d6efd';
+										return (
+											<button
+												key={category.id}
+												type="button"
+												className="btn btn-sm rounded-pill"
+												style={{
+													color,
+													borderColor: color,
+													backgroundColor: isSelected
+														? `${color}18`
+														: 'transparent',
+												}}
+												onClick={() => toggleCategory(category)}
+											>
+												{isSelected && <IconCheck size={14} className="me-1" />}
+												{categoryLabel}
+											</button>
+										);
+									})}
+								</div>
+							</section>
+						</div>
+
+						<div
+							className="col-12"
+							style={{
+								display: activeSection === 'favorites' ? 'block' : 'none',
+							}}
+						>
+							<section
+								id="favorites"
+								className="overflow-hidden border rounded-3 shadow-sm"
+								style={{ backgroundColor: 'var(--bs-card-bg)' }}
+							>
+								<div
+									className="d-flex align-items-start gap-3 p-3 border-bottom"
+									style={{
+										backgroundColor: 'var(--bs-card-bg)',
+									}}
+								>
+									<IconBookmark size={19} className="text-primary" />
+									<div>
+										<h2 className="h6 mb-1">Meus favoritos</h2>
+										<p className="text-secondary small mb-0">
+											Notícias que você salvou para ler depois.
+										</p>
+									</div>
+									<span className="badge text-bg-primary rounded-pill ms-auto">
+										{bookmarkedArticleIds.size}
+									</span>
+								</div>
+								<div className="p-3">
+									{isLoadingFavorites ? (
+										<div className="text-secondary small py-3">
+											Carregando favoritos...
+										</div>
+									) : favoriteArticles.length === 0 ? (
+										<div className="config-empty-state text-center py-4">
+											<IconBookmark size={30} className="text-secondary mb-2" />
+											<p className="fw-semibold mb-1">Nenhum favorito ainda</p>
+											<p className="text-secondary small mb-0">
+												Salve uma notícia no feed para encontrá-la aqui.
+											</p>
+										</div>
+									) : (
+										<div className="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+											{favoriteArticles.map((article) => (
+												<div className="col" key={article.id}>
+													<NewsCard
+														article={article}
+														isRead={readArticleIds.has(article.id)}
+														isBookmarked
+														onSelectArticle={handleOpenArticle}
+														onToggleBookmark={toggleArticleBookmark}
+													/>
+												</div>
+											))}
+										</div>
+									)}
+								</div>
+							</section>
+						</div>
+
+						<div
+							className="col-12"
+							style={{
+								display: activeSection === 'privacy' ? 'block' : 'none',
+							}}
+						>
+							<section
+								id="privacy"
+								className="overflow-hidden border rounded-3 shadow-sm"
+								style={{ backgroundColor: 'var(--bs-card-bg)' }}
+							>
+								<div
+									className="d-flex align-items-start gap-3 p-3 border-bottom"
+									style={{
+										backgroundColor: 'var(--bs-card-bg)',
+									}}
+								>
+									<IconLock size={19} className="text-primary" />
+									<div>
+										<h2 className="h6 mb-1">Privacidade e segurança</h2>
+										<p className="text-secondary small mb-0">
+											Controle sua conta e seus dados de leitura.
+										</p>
+									</div>
+								</div>
+								<div className="d-flex align-items-center justify-content-between gap-3 px-3 pt-3 pb-3">
+									<div className="small text-secondary">
+										{user
+											? 'Suas preferências são sincronizadas com sua conta.'
+											: 'Suas preferências ficam salvas neste dispositivo.'}
+									</div>
+									<button
+										type="button"
+										className="btn btn-outline-secondary btn-sm"
+										onClick={handleResetPreferences}
+									>
+										Gerenciar dados
+									</button>
+								</div>
+							</section>
+						</div>
+					</div>
+				</main>
+			</div>
+			<ToastContainer />
+		</div>
+	);
 }

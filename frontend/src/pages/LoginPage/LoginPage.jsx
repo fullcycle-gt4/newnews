@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { LoginForm } from '@/components/LoginForm';
 import { ToastContainer } from '@/components/ToastContainer';
 import './LoginPage.css';
@@ -9,6 +9,8 @@ import './LoginPage.css';
  */
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.from?.pathname || '/';
 
   return (
     <div className="login-page">
@@ -21,7 +23,7 @@ export function LoginPage() {
       </div>
 
       {/* Main Authentication Form Container */}
-      <LoginForm showBackLink={true} onSuccess={() => navigate('/')} />
+      <LoginForm showBackLink={true} onSuccess={() => navigate(returnTo)} />
       <ToastContainer />
     </div>
   );

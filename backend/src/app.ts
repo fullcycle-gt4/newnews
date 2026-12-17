@@ -16,7 +16,9 @@ import { CategoryRouter } from './routes/CategoryRouter.js';
 import { HealthRouter } from './routes/HealthRouter.js';
 import { IndexRouter } from './routes/IndexRouter.js';
 import { NewsRouter } from './routes/NewsRouter.js';
+import { UserRouter } from './routes/UserRouter.js';
 import { AuthError } from './services/auth/AuthError.js';
+import { UserError } from './services/user/UserError.js';
 
 function redactErrorMessage(error: unknown): string {
 	const raw = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
@@ -42,6 +44,14 @@ export const appErrorHandler: ErrorRequestHandler = (
 	}
 
 	if (error instanceof AuthError) {
+		response.status(error.statusCode).json({
+			success: false,
+			error: error.message,
+		});
+		return;
+	}
+
+	if (error instanceof UserError) {
 		response.status(error.statusCode).json({
 			success: false,
 			error: error.message,
@@ -96,12 +106,14 @@ export class App {
 		const healthRouter = new HealthRouter();
 		const categoryRouter = new CategoryRouter();
 		const authRouter = new AuthRouter();
+		const userRouter = new UserRouter();
 
 		this.instance.use('/', indexRouter.router);
 		this.instance.use('/api/news', newsRouter.router);
 		this.instance.use('/api/health', healthRouter.router);
 		this.instance.use('/api/categories', categoryRouter.router);
 		this.instance.use('/api/auth', authRouter.router);
+		this.instance.use('/api/user', userRouter.router);
 	}
 
 	private setupErrorHandling(): void {

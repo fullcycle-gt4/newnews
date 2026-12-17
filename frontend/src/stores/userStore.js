@@ -19,6 +19,9 @@ export const useUserStore = create((set) => ({
   // True while user profile is being fetched
   isLoadingUser: false,
 
+  // False until the initial session check has completed
+  hasHydrated: false,
+
   // List of unread notification objects
   notifications: [],
 
@@ -31,11 +34,11 @@ export const useUserStore = create((set) => ({
     try {
       const res = await userService.getMe();
       if (epoch === sessionEpoch) {
-        set({ user: res?.data?.user ?? null });
+        set({ user: res?.data?.user ?? null, hasHydrated: true });
       }
     } catch {
       if (epoch === sessionEpoch) {
-        set({ user: null });
+        set({ user: null, hasHydrated: true });
       }
     } finally {
       if (epoch === sessionEpoch) {
@@ -50,7 +53,7 @@ export const useUserStore = create((set) => ({
    */
   login: (userData) => {
     sessionEpoch += 1;
-    set({ user: userData, isLoadingUser: false });
+    set({ user: userData, isLoadingUser: false, hasHydrated: true });
   },
 
   /**
@@ -63,7 +66,12 @@ export const useUserStore = create((set) => ({
     } catch {
       // Clear local session state even if network request fails
     } finally {
-      set({ user: null, notifications: [], isLoadingUser: false });
+      set({
+        user: null,
+        notifications: [],
+        isLoadingUser: false,
+        hasHydrated: true,
+      });
     }
   },
 
@@ -72,7 +80,12 @@ export const useUserStore = create((set) => ({
    */
   clearUser: () => {
     sessionEpoch += 1;
-    set({ user: null, notifications: [], isLoadingUser: false });
+    set({
+      user: null,
+      notifications: [],
+      isLoadingUser: false,
+      hasHydrated: true,
+    });
   },
 
   /**

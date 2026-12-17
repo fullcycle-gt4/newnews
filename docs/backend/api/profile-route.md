@@ -2,7 +2,7 @@
 
 Retorna os dados públicos do usuário autenticado a partir do cookie `HttpOnly` stateful (`session` ou `__Host-session`), validando a sessão no PostgreSQL (com renovação sliding de 7 dias).
 
-> **Nota sobre `/api/user/profile`:** O endpoint `GET /api/user/profile` permanece reservado para expansão futura da camada de perfil completo, preferências e edição de conta sob `/api/user/*`.
+> **Perfil completo:** Os endpoints autenticados de perfil, preferências, categorias seguidas, favoritos e histórico estão documentados em [`user-routes.md`](./user-routes.md).
 
 - **Método:** `GET`
 - **Rota:** `/api/auth/me`

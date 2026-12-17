@@ -7,6 +7,7 @@ describe('useUserStore', () => {
     useUserStore.setState({
       user: null,
       isLoadingUser: false,
+      hasHydrated: false,
       notifications: [],
     });
   });
@@ -15,17 +16,24 @@ describe('useUserStore', () => {
     const state = useUserStore.getState();
     expect(state.user).toBeNull();
     expect(state.isLoadingUser).toBe(false);
+    expect(state.hasHydrated).toBe(false);
     expect(state.notifications).toEqual([]);
   });
 
   it('updates user profile upon login', () => {
-    const userData = { id: 42, name: 'Maria Souza', email: 'maria@example.com' };
+    const userData = {
+      id: 42,
+      name: 'Maria Souza',
+      email: 'maria@example.com',
+    };
     useUserStore.getState().login(userData);
     expect(useUserStore.getState().user).toEqual(userData);
   });
 
   it('clears user and notifications upon logout and calls userService.logout', async () => {
-    const logoutSpy = vi.spyOn(userService, 'logout').mockResolvedValue({ success: true });
+    const logoutSpy = vi
+      .spyOn(userService, 'logout')
+      .mockResolvedValue({ success: true });
     useUserStore.setState({
       user: { id: 1, name: 'Lucas' },
       notifications: [{ id: 'n1', text: 'Novo artigo disponível' }],
@@ -43,7 +51,14 @@ describe('useUserStore', () => {
   it('hydrates user via getMe and toggles isLoadingUser', async () => {
     const getMeSpy = vi.spyOn(userService, 'getMe').mockResolvedValue({
       success: true,
-      data: { user: { id: 'u1', name: 'Vinicius', email: 'vini@example.com', avatar: null } },
+      data: {
+        user: {
+          id: 'u1',
+          name: 'Vinicius',
+          email: 'vini@example.com',
+          avatar: null,
+        },
+      },
     });
 
     await useUserStore.getState().hydrateUser();
@@ -56,6 +71,20 @@ describe('useUserStore', () => {
       email: 'vini@example.com',
       avatar: null,
     });
+    expect(useUserStore.getState().hasHydrated).toBe(true);
+    getMeSpy.mockRestore();
+  });
+
+  it('finishes session hydration when the session check fails', async () => {
+    const getMeSpy = vi
+      .spyOn(userService, 'getMe')
+      .mockRejectedValue(new Error('Unavailable'));
+
+    await useUserStore.getState().hydrateUser();
+
+    expect(useUserStore.getState().user).toBeNull();
+    expect(useUserStore.getState().hasHydrated).toBe(true);
+    expect(useUserStore.getState().isLoadingUser).toBe(false);
     getMeSpy.mockRestore();
   });
 

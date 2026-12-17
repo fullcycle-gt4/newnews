@@ -3,8 +3,8 @@
 Este documento descreve as tabelas e campos do banco de dados do New News, correspondentes ao diagrama [ER_diagram.svg](./diagrams/ER_diagram.svg).
 
 > 📌 **Nota sobre o Estado de Implementação:**  
-> - **Tabelas Implementadas (Fase Atual):** `CATEGORY` e `NEWS` estão ativas e em produção via Prisma ORM (`backend/prisma/schema.prisma`) com SQLite.  
-> - **Tabelas Conceituais (Planejamento / Backlog Futuro):** As tabelas `USER`, `USER_PREFERENCE`, `USER_CATEGORY`, `NOTIFICATION`, `BOOKMARK` e `READ_ARTICLE` compõem o modelo relacional planejado para suportar contas de usuário, login, preferências personalizadas e favoritos em fases posteriores.
+> - `CATEGORY`, `NEWS`, `USER`, `USER_PREFERENCE`, `USER_CATEGORY`, `BOOKMARK` e `READ_ARTICLE` estão modeladas no Prisma para PostgreSQL.
+> - `NOTIFICATION` permanece conceitual e não faz parte das rotas de usuário implementadas.
 
 ---
 
@@ -53,7 +53,7 @@ Armazena os artigos e matérias ingeridos automaticamente da API externa.
 
 ---
 
-### 2.3. Tabela `USER` *(Planejada / Backlog)*
+### 2.3. Tabela `USER`
 
 Armazena os dados cadastrais básicos das contas de usuários.
 
@@ -66,7 +66,7 @@ Armazena os dados cadastrais básicos das contas de usuários.
 
 ---
 
-### 2.4. Tabela `USER_PREFERENCE` *(Planejada / Backlog)*
+### 2.4. Tabela `USER_PREFERENCE`
 
 Registra as opções de personalização da experiência do usuário (tema visual, notificações e visualizações).
 
@@ -82,7 +82,7 @@ Registra as opções de personalização da experiência do usuário (tema visua
 
 ---
 
-### 2.5. Tabela `USER_CATEGORY` *(Planejada / Backlog)*
+### 2.5. Tabela `USER_CATEGORY`
 
 Tabela de associação de relação N:N representando as categorias que o usuário segue.
 
@@ -108,7 +108,7 @@ Armazena os avisos e alertas individuais direcionados a cada usuário.
 
 ---
 
-### 2.7. Tabela `BOOKMARK` *(Planejada / Backlog)*
+### 2.7. Tabela `BOOKMARK`
 
 Registra as notícias favoritadas por cada usuário (atualmente gerenciado no cliente via Zustand/localStorage).
 
@@ -120,7 +120,7 @@ Registra as notícias favoritadas por cada usuário (atualmente gerenciado no cl
 
 ---
 
-### 2.8. Tabela `READ_ARTICLE` *(Planejada / Backlog)*
+### 2.8. Tabela `READ_ARTICLE`
 
 Histórico de matérias lidas por cada usuário para controle de visualizações.
 

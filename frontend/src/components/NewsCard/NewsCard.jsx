@@ -6,6 +6,7 @@ import {
 	IconChevronRight,
 	IconNews,
 } from '@tabler/icons-react';
+import { Link } from 'react-router-dom';
 
 import { useUserStore, useNavigationStore } from '@/stores';
 import { formatTimeAgo } from '@/utils';
@@ -55,7 +56,7 @@ export function NewsCard({
 		<article
 			id={`news-card-${article.id}`}
 			className={`card h-100 border news-card shadow-sm overflow-hidden ${
-				isRead ? 'news-card--read' : ''
+				user && isRead ? 'news-card--read' : ''
 			}`}
 		>
 			<div className="news-card-img-wrapper overflow-hidden position-relative">
@@ -103,7 +104,7 @@ export function NewsCard({
 						{categoryMap[article.category_id] || 'Geral'}
 					</span>
 
-					{isRead && (
+					{user && isRead && (
 						<span className="badge text-bg-secondary badge-read align-self-start">
 							✓ Lido
 						</span>
@@ -123,6 +124,15 @@ export function NewsCard({
 				<p className="card-text text-secondary news-card-summary mb-3">
 					{article.summary}
 				</p>
+				{!user && (
+					<Link
+						to="/login"
+						className="small position-relative mb-2"
+						style={{ zIndex: 2 }}
+					>
+						Entre para salvar esta notícia
+					</Link>
+				)}
 
 				<div className="d-flex align-items-center justify-content-between mt-auto">
 					<div className="d-flex align-items-center gap-1 text-secondary news-card-time">

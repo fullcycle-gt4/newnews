@@ -4,24 +4,6 @@ import { useToastStore } from './toastStore.js';
 import { useUserStore } from './userStore.js';
 import { TOAST_MESSAGES } from '@/utils';
 
-function getInitialSet(key) {
-	try {
-		const saved = localStorage.getItem(key);
-		const ids = saved ? JSON.parse(saved) : [];
-		return new Set(Array.isArray(ids) ? ids : []);
-	} catch {
-		return new Set();
-	}
-}
-
-function persistLocalSet(key, ids) {
-	try {
-		localStorage.setItem(key, JSON.stringify(Array.from(ids)));
-	} catch {
-		// Keep the in-memory state usable when browser storage is unavailable.
-	}
-}
-
 function normalizeArticle(article) {
 	return {
 		...article,
@@ -39,8 +21,8 @@ function showRequestError(error) {
 let syncEpoch = 0;
 
 export const useBookmarksStore = create((set, get) => ({
-	readArticleIds: getInitialSet('nn_read_ids'),
-	bookmarkedArticleIds: getInitialSet('nn_bookmark_ids'),
+	readArticleIds: new Set(),
+	bookmarkedArticleIds: new Set(),
 	bookmarkedArticles: [],
 	isSyncing: false,
 
@@ -77,68 +59,52 @@ export const useBookmarksStore = create((set, get) => ({
 
 	markArticleAsRead: async (articleId) => {
 		const user = useUserStore.getState().user;
-		if (user) {
-			try {
-				await userService.markArticleAsRead(articleId);
-				if (useUserStore.getState().user?.id !== user.id) return;
-				set((state) => ({
-					readArticleIds: new Set([...state.readArticleIds, articleId]),
-				}));
-			} catch (error) {
-				showRequestError(error);
-			}
-			return;
-		}
+		if (!user) return;
 
-		set((state) => {
-			const nextSet = new Set([...state.readArticleIds, articleId]);
-			persistLocalSet('nn_read_ids', nextSet);
-			return { readArticleIds: nextSet };
-		});
+		try {
+			await userService.markArticleAsRead(articleId);
+			if (useUserStore.getState().user?.id !== user.id) return;
+			set((state) => ({
+				readArticleIds: new Set([...state.readArticleIds, articleId]),
+			}));
+		} catch (error) {
+			showRequestError(error);
+		}
 	},
 
 	toggleArticleBookmark: async (articleId, article) => {
 		const user = useUserStore.getState().user;
+		if (!user) return;
 		const wasBookmarked = get().bookmarkedArticleIds.has(articleId);
 
-		if (user) {
-			try {
-				if (wasBookmarked) {
-					await userService.removeBookmark(articleId);
-					if (useUserStore.getState().user?.id !== user.id) return;
-					set((state) => ({
-						bookmarkedArticleIds: new Set(
-							[...state.bookmarkedArticleIds].filter((id) => id !== articleId),
-						),
-						bookmarkedArticles: state.bookmarkedArticles.filter(
-							(article) => article.id !== articleId,
-						),
-					}));
-				} else {
-					await userService.addBookmark(articleId);
-					if (useUserStore.getState().user?.id !== user.id) return;
-					set((state) => ({
-						bookmarkedArticleIds: new Set([
-							...state.bookmarkedArticleIds,
-							articleId,
-						]),
-						bookmarkedArticles: article
-							? [normalizeArticle(article), ...state.bookmarkedArticles]
-							: state.bookmarkedArticles,
-					}));
-				}
-			} catch (error) {
-				showRequestError(error);
-				return;
+		try {
+			if (wasBookmarked) {
+				await userService.removeBookmark(articleId);
+				if (useUserStore.getState().user?.id !== user.id) return;
+				set((state) => ({
+					bookmarkedArticleIds: new Set(
+						[...state.bookmarkedArticleIds].filter((id) => id !== articleId),
+					),
+					bookmarkedArticles: state.bookmarkedArticles.filter(
+						(savedArticle) => savedArticle.id !== articleId,
+					),
+				}));
+			} else {
+				await userService.addBookmark(articleId);
+				if (useUserStore.getState().user?.id !== user.id) return;
+				set((state) => ({
+					bookmarkedArticleIds: new Set([
+						...state.bookmarkedArticleIds,
+						articleId,
+					]),
+					bookmarkedArticles: article
+						? [normalizeArticle(article), ...state.bookmarkedArticles]
+						: state.bookmarkedArticles,
+				}));
 			}
-		} else {
-			set((state) => {
-				const nextSet = new Set(state.bookmarkedArticleIds);
-				if (wasBookmarked) nextSet.delete(articleId);
-				else nextSet.add(articleId);
-				persistLocalSet('nn_bookmark_ids', nextSet);
-				return { bookmarkedArticleIds: nextSet };
-			});
+		} catch (error) {
+			showRequestError(error);
+			return;
 		}
 
 		const toastConfig = wasBookmarked
@@ -166,8 +132,8 @@ useUserStore.subscribe((state, previousState) => {
 
 	syncEpoch += 1;
 	useBookmarksStore.setState({
-		readArticleIds: getInitialSet('nn_read_ids'),
-		bookmarkedArticleIds: getInitialSet('nn_bookmark_ids'),
+		readArticleIds: new Set(),
+		bookmarkedArticleIds: new Set(),
 		bookmarkedArticles: [],
 		isSyncing: false,
 	});

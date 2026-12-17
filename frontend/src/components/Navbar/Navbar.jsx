@@ -20,8 +20,9 @@ import {
 } from '@/stores';
 import { TOAST_MESSAGES } from '@/utils';
 import './Navbar.css';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LoginForm } from '@/components/LoginForm';
+import { userService } from '@/services/userService.js';
 
 /**
  * Main application navigation bar.
@@ -41,6 +42,7 @@ export function Navbar({ onToggleMobileSidebar }) {
   const notifications = useUserStore((state) => state.notifications);
   const isDarkMode = useThemeStore((state) => state.isDarkMode);
   const toggleDarkMode = useThemeStore((state) => state.toggleDarkMode);
+  const setTheme = useThemeStore((state) => state.setTheme);
   const searchQuery = useNavigationStore((state) => state.searchQuery);
   const setSearchQuery = useNavigationStore((state) => state.setSearchQuery);
   const showToastNotification = useToastStore(
@@ -105,6 +107,17 @@ export function Navbar({ onToggleMobileSidebar }) {
   const handleToggleTheme = () => {
     const nextMode = !isDarkMode;
     toggleDarkMode();
+    userService
+      .updatePreferences({ theme: nextMode ? 'dark' : 'light' })
+      .catch((error) => {
+        setTheme(isDarkMode ? 'dark' : 'light');
+        showToastNotification(
+          error?.response?.data?.error ||
+            'Não foi possível salvar sua preferência de tema.',
+          'error',
+          '⚠️',
+        );
+      });
     const toastConfig = nextMode
       ? TOAST_MESSAGES.DARK_MODE_ON
       : TOAST_MESSAGES.DARK_MODE_OFF;
@@ -187,21 +200,23 @@ export function Navbar({ onToggleMobileSidebar }) {
 
         {/* Right Controls */}
         <div className="d-flex align-items-center gap-2">
-          {/* Dark Mode Toggle */}
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm rounded-pill d-flex align-items-center gap-1 px-3 py-1.5"
-            onClick={handleToggleTheme}
-            aria-label={
-              isDarkMode
-                ? 'Alternar para modo claro'
-                : 'Alternar para modo escuro'
-            }
-            title={isDarkMode ? 'Modo claro' : 'Modo escuro'}
-          >
-            {isDarkMode ? <IconSun size={16} /> : <IconMoon size={16} />}
-            <span>{isDarkMode ? 'Light' : 'Dark'}</span>
-          </button>
+          {/* Theme preference belongs to the authenticated user account */}
+          {user && (
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm rounded-pill d-flex align-items-center gap-1 px-3 py-1.5"
+              onClick={handleToggleTheme}
+              aria-label={
+                isDarkMode
+                  ? 'Alternar para modo claro'
+                  : 'Alternar para modo escuro'
+              }
+              title={isDarkMode ? 'Modo claro' : 'Modo escuro'}
+            >
+              {isDarkMode ? <IconSun size={16} /> : <IconMoon size={16} />}
+              <span>{isDarkMode ? 'Light' : 'Dark'}</span>
+            </button>
+          )}
 
           {/* Notifications Dropdown */}
           {user && (
@@ -407,6 +422,12 @@ export function Navbar({ onToggleMobileSidebar }) {
               >
                 Fazer Login
               </button>
+              <Link
+                to="/register"
+                className="btn btn-primary btn-sm rounded-pill px-3 py-2"
+              >
+                Criar conta
+              </Link>
             </div>
           )}
         </div>

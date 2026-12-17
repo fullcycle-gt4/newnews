@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Navbar } from '@/components/Navbar';
 import { ToastContainer } from '@/components/ToastContainer';
 import { newsService } from '@/services/newsService';
-import { useToastStore, useBookmarksStore, useNavigationStore } from '@/stores';
+import {
+	useToastStore,
+	useBookmarksStore,
+	useNavigationStore,
+	useUserStore,
+} from '@/stores';
 import { formatTimeAgo } from '@/utils';
 import {
 	IconArrowLeft,
@@ -31,9 +36,15 @@ export function NewsPage() {
 	const [error, setError] = useState(null);
 
 	const showToast = useToastStore((state) => state.showToastNotification);
+	const user = useUserStore((state) => state.user);
+	const userId = user?.id;
 	const { bookmarkedArticleIds, toggleArticleBookmark, markArticleAsRead } =
 		useBookmarksStore();
 	const categoryMap = useNavigationStore((state) => state.categoryMap);
+
+	useEffect(() => {
+		if (userId && article?.id === articleId) markArticleAsRead(articleId);
+	}, [article?.id, articleId, userId, markArticleAsRead]);
 
 	useEffect(() => {
 		if (!articleId) {
@@ -51,7 +62,6 @@ export function NewsPage() {
 				const articleData = res.data;
 				console.log('Fetched article data:', articleData);
 				setArticle(articleData);
-				markArticleAsRead(articleId);
 
 				// Fetch contextual related articles scored by category, topic, and keyword relevance
 				try {
@@ -83,7 +93,7 @@ export function NewsPage() {
 
 		fetchArticleData();
 		window.scrollTo({ top: 0, behavior: 'smooth' });
-	}, [articleId, categoryMap, markArticleAsRead]);
+	}, [articleId, categoryMap]);
 
 	const handleShare = () => {
 		const currentUrl = window.location.href;
@@ -177,19 +187,30 @@ export function NewsPage() {
 									</div>
 
 									<div className="d-flex align-items-center gap-2">
-										<button
-											onClick={() => toggleArticleBookmark(article.id, article)}
-											className={`btn btn-sm ${isBookmarked ? 'btn-primary' : 'btn-outline-secondary'} rounded-pill d-inline-flex align-items-center gap-1`}
-											title={
-												isBookmarked ? 'Remover dos salvos' : 'Salvar notícia'
-											}
-										>
-											<IconBookmark
-												size={16}
-												fill={isBookmarked ? 'currentColor' : 'none'}
-											/>
-											<span>{isBookmarked ? 'Salvo' : 'Salvar'}</span>
-										</button>
+										{user ? (
+											<button
+												onClick={() =>
+													toggleArticleBookmark(article.id, article)
+												}
+												className={`btn btn-sm ${isBookmarked ? 'btn-primary' : 'btn-outline-secondary'} rounded-pill d-inline-flex align-items-center gap-1`}
+												title={
+													isBookmarked ? 'Remover dos salvos' : 'Salvar notícia'
+												}
+											>
+												<IconBookmark
+													size={16}
+													fill={isBookmarked ? 'currentColor' : 'none'}
+												/>
+												<span>{isBookmarked ? 'Salvo' : 'Salvar'}</span>
+											</button>
+										) : (
+											<div className="small text-secondary">
+												<Link to="/login">Entre</Link>
+												{' ou '}
+												<Link to="/register">crie uma conta</Link>
+												{' para salvar notícias e acompanhar seu histórico.'}
+											</div>
+										)}
 
 										<button
 											onClick={handleShare}

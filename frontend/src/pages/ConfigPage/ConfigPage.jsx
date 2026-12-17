@@ -15,8 +15,7 @@ import { Navbar } from '@/components/Navbar';
 import { NewsCard } from '@/components/NewsCard';
 import { ToastContainer } from '@/components/ToastContainer';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useNewsFeed } from '@/hooks';
-import { newsService, userService } from '@/services';
+import { userService } from '@/services';
 import '@/components/Sidebar/Sidebar.css';
 import {
 	useBookmarksStore,
@@ -26,29 +25,13 @@ import {
 } from '@/stores';
 import './ConfigPage.css';
 
-const preferenceKey = 'nn_preferences';
 const defaultPreferences = {
 	emailNotifications: true,
 	breakingNews: true,
 	compactView: false,
 	showReadArticles: true,
-	preferredCategories: ['Tecnologia', 'Brasil', 'Mundo'],
+	preferredCategories: [],
 };
-
-const categories = [
-	'Futebol',
-	'Tecnologia',
-	'Política',
-	'Economia',
-	'Mundo',
-	'Games',
-	'Entretenimento',
-];
-const defaultCategoryOptions = categories.map((label) => ({
-	id: label,
-	name: label,
-	label,
-}));
 
 const categoryColors = {
 	Futebol: '#198754',
@@ -59,21 +42,6 @@ const categoryColors = {
 	Games: '#d63384',
 	Entretenimento: '#20c997',
 };
-
-/**
- * Loads user preferences from local storage or falls back to defaults.
- * @returns {Object} User preferences object
- */
-function readPreferences() {
-	try {
-		return {
-			...defaultPreferences,
-			...JSON.parse(localStorage.getItem(preferenceKey) || '{}'),
-		};
-	} catch {
-		return defaultPreferences;
-	}
-}
 
 /**
  * Reusable component for a single configuration setting row.
@@ -133,7 +101,7 @@ function ConfigurationNavItems({
 /**
  * User configuration and preferences management page.
  * Handles user profile display, bookmarked articles, preferred news categories, and display preferences.
- * Authenticated settings synchronize with the API; visitors keep preferences in localStorage.
+ * User settings and favorites are synchronized with the API for authenticated users.
  */
 export function ConfigPage() {
 	const navigate = useNavigate();
@@ -162,12 +130,10 @@ export function ConfigPage() {
 		(state) => state.showToastNotification,
 	);
 	const userId = user?.id ?? null;
-	const [preferences, setPreferences] = useState(readPreferences);
-	const [categoryOptions, setCategoryOptions] = useState(
-		defaultCategoryOptions,
-	);
+	const [preferences, setPreferences] = useState(defaultPreferences);
+	const [categoryOptions, setCategoryOptions] = useState([]);
 	const [preferencesOwner, setPreferencesOwner] = useState(null);
-	const preferencesLoaded = preferencesOwner === (userId || 'guest');
+	const preferencesLoaded = preferencesOwner === userId && userId !== null;
 	const [profileForm, setProfileForm] = useState({
 		userId,
 		name: user?.name || '',
@@ -186,65 +152,42 @@ export function ConfigPage() {
 		? requestedSection
 		: 'categories';
 	const [activeSection, setActiveSection] = useState(initialSection);
-	const { articlesList, isLoading: isLoadingGuestFavorites } = useNewsFeed({
-		navSelectedCategory: null,
-		searchQuery: '',
-		bookmarkedArticleIds,
-	});
-
-	const favoriteArticles = user
-		? bookmarkedArticles
-		: articlesList.filter((article) => bookmarkedArticleIds.has(article.id));
-	const isLoadingFavorites = user
-		? isSyncingBookmarks
-		: isLoadingGuestFavorites;
+	const favoriteArticles = bookmarkedArticles;
+	const isLoadingFavorites = isSyncingBookmarks;
 
 	useEffect(() => {
 		let active = true;
 
 		async function loadPreferences() {
-			if (userId) {
-				try {
-					const response = await userService.getPreferences();
-					if (!active) return;
-					const {
-						preferences: saved,
-						categories: savedCategories,
-						followedCategoryIds,
-					} = response.data;
-					setCategoryOptions(savedCategories);
-					setPreferences({
-						emailNotifications: saved.emailNotifications,
-						breakingNews: saved.breakingNews,
-						compactView: saved.compactView,
-						showReadArticles: saved.showReadArticles,
-						preferredCategories: followedCategoryIds,
-					});
-					setTheme(saved.theme);
-					setPreferencesOwner(userId);
-				} catch (error) {
-					showToastNotification(
-						error?.response?.data?.error ||
-							'Não foi possível carregar suas preferências.',
-						'error',
-						'⚠️',
-					);
-				}
-				return;
-			}
-
-			setPreferences(readPreferences());
 			try {
-				const response = await newsService.getCategories();
-				if (active && response.data.length > 0)
-					setCategoryOptions(response.data);
-			} catch {
-				// The static options keep the guest settings usable while offline.
-			} finally {
-				if (active) setPreferencesOwner('guest');
+				const response = await userService.getPreferences();
+				if (!active) return;
+				const {
+					preferences: saved,
+					categories: savedCategories,
+					followedCategoryIds,
+				} = response.data;
+				setCategoryOptions(savedCategories);
+				setPreferences({
+					emailNotifications: saved.emailNotifications,
+					breakingNews: saved.breakingNews,
+					compactView: saved.compactView,
+					showReadArticles: saved.showReadArticles,
+					preferredCategories: followedCategoryIds,
+				});
+				setTheme(saved.theme);
+				setPreferencesOwner(userId);
+			} catch (error) {
+				showToastNotification(
+					error?.response?.data?.error ||
+						'Não foi possível carregar suas preferências.',
+					'error',
+					'⚠️',
+				);
 			}
 		}
 
+		if (!userId) return undefined;
 		loadPreferences();
 		return () => {
 			active = false;
@@ -253,10 +196,6 @@ export function ConfigPage() {
 
 	useEffect(() => {
 		if (!preferencesLoaded) return undefined;
-		if (!userId) {
-			localStorage.setItem(preferenceKey, JSON.stringify(preferences));
-			return undefined;
-		}
 
 		const timeout = setTimeout(() => {
 			const payload = {
@@ -269,7 +208,10 @@ export function ConfigPage() {
 			};
 			preferenceSaveQueue.current = preferenceSaveQueue.current
 				.catch(() => undefined)
-				.then(() => userService.updatePreferences(payload))
+				.then(() => {
+					if (useUserStore.getState().user?.id !== userId) return undefined;
+					return userService.updatePreferences(payload);
+				})
 				.catch((error) => {
 					showToastNotification(
 						error?.response?.data?.error ||
@@ -305,7 +247,7 @@ export function ConfigPage() {
 	 * Toggles selection of preferred news categories
 	 */
 	const toggleCategory = (category) => {
-		const value = user ? category.id : category.label;
+		const value = category.id;
 		const selected = preferences.preferredCategories.includes(value);
 		updatePreference(
 			'preferredCategories',
@@ -316,23 +258,10 @@ export function ConfigPage() {
 	};
 
 	/**
-	 * Clears local preferences and resets to defaults
+	 * Resets preferences to the defaults stored by the API
 	 */
 	const handleResetPreferences = () => {
-		if (!user) localStorage.removeItem(preferenceKey);
-		const categoryDefaults = user
-			? categoryOptions
-					.filter(
-						(category) =>
-							defaultPreferences.preferredCategories.includes(category.name) ||
-							defaultPreferences.preferredCategories.includes(category.label),
-					)
-					.map((category) => category.id)
-			: [...defaultPreferences.preferredCategories];
-		setPreferences({
-			...defaultPreferences,
-			preferredCategories: categoryDefaults,
-		});
+		setPreferences({ ...defaultPreferences });
 		showToastNotification('Preferências restauradas.', 'info', '↺');
 	};
 

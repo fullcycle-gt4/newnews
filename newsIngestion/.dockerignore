@@ -2,4 +2,14 @@ node_modules
 generated
 dist
 .env
+.env.*
+!.env.example
 coverage/
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+*.log
+npm-debug.log*
+README.md

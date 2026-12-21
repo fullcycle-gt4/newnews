@@ -51,11 +51,18 @@ newnews/
 ## 🚀 Como Executar
 
 ### Ambiente Completo (Docker Compose)
-Para subir todos os serviços de uma vez (recomendado):
+Para subir todos os serviços de uma vez com sincronização e rebuild automáticos (recomendado):
 
 ```bash
-docker compose up --build
+docker compose up --build --watch
 ```
+
+> **Dica:** o `--watch` sincroniza alterações de código para hot-reload e reconstrói automaticamente as imagens quando `package.json`, `package-lock.json` ou `prisma/` mudam (incluindo geração do Prisma Client, migrações e seed). Para o banco, apenas o volume `postgres_data` é persistido.
+>
+> **Redis opcional em dev:** por padrão o Redis não sobe (usa cache nulo). Para ativá-lo:
+> ```bash
+> USE_REDIS=true docker compose --profile redis up --build --watch
+> ```
 
 Acesse:
 - **Aplicação Web:** [http://localhost:8080](http://localhost:8080)

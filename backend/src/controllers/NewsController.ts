@@ -9,7 +9,10 @@ export class NewsController implements INewsController {
 
 	public async getNews(request: Request, response: Response, next: NextFunction): Promise<void> {
 		try {
-			const result = await this.service.getNews(this.createQueryOptions(request));
+			const result = await this.service.getNews(
+				this.createQueryOptions(request),
+				request.user?.id,
+			);
 			response.status(200).json({
 				success: true,
 				data: result,

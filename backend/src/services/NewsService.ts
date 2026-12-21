@@ -5,60 +5,117 @@ import { createCacheProvider } from './cache/createCacheProvider.js';
 import { INewsService } from './interfaces/INewsService.js';
 import { News } from '../models/entities/News.js';
 import { NewsMapper } from '../mappers/NewsMapper.js';
+import { NewsRerankService, type NewsCandidate } from './recommendation/NewsRerankService.js';
 
 export class NewsService implements INewsService {
+  private static readonly CANDIDATE_WINDOW_SIZE = 200;
+  private static readonly CANDIDATES_CACHE_TTL_SECONDS = 180;
+
   public constructor(
     private readonly prisma: PrismaService = PrismaService.getInstance(),
     private readonly cache: CacheProvider = createCacheProvider(),
+    private readonly rerankService: NewsRerankService = new NewsRerankService(),
   ) {}
 
-  public async getNews(queryOptions: QueryOptions): Promise<News[]> {
+  public async getNews(queryOptions: QueryOptions, userId?: string): Promise<News[]> {
     const page = queryOptions.page && queryOptions.page > 0 ? queryOptions.page : 1;
     const limit = queryOptions.limit && queryOptions.limit > 0 ? queryOptions.limit : 10;
     const query = queryOptions.query?.trim() || undefined;
     const category = queryOptions.category?.trim() || undefined;
+    const offset = (page - 1) * limit;
 
-    const where = query
-      ? {
-          OR: [
-            { title: { contains: query, mode: 'insensitive' as const } },
-            { description: { contains: query, mode: 'insensitive' as const } },
-          ],
-        }
-      : undefined;
+    const baseWhere = {
+      ...(query && {
+        OR: [
+          { title: { contains: query, mode: 'insensitive' as const } },
+          { description: { contains: query, mode: 'insensitive' as const } },
+        ],
+      }),
+      ...(category && {
+        category: {
+          is: {
+            name: category,
+          },
+        },
+      }),
+    };
 
-    const cacheKey = `news:list:${encodeURIComponent(
+    const cacheKey = `news:candidates:q:${encodeURIComponent(
       query?.toLowerCase() || 'all',
-    )}category:${category || 'all'}:page:${page}:limit:${limit}`;
+    )}:cat:${encodeURIComponent(category || 'all')}`;
 
-    const cachedData = await this.cache.get<News[]>(cacheKey);
-    if (cachedData) {
-      return cachedData;
+    const candidates = await this.loadCandidates(baseWhere, cacheKey);
+    if (candidates.length === 0) {
+      return [];
     }
 
-    const news = (
-      await this.prisma.news.findMany({
-        skip: (page - 1) * limit,
+    const userContext = userId
+      ? await this.rerankService.loadUserContext(
+          this.prisma,
+          userId,
+          candidates.map((candidate) => candidate.news.id),
+        )
+      : undefined;
+
+    if (candidates.length === NewsService.CANDIDATE_WINDOW_SIZE && offset >= candidates.length) {
+      const overflowRows = await this.prisma.news.findMany({
+        skip: offset,
         take: limit,
         where: {
-          ...where,
-          ...(category && {
-            category: {
-              is: {
-                name: category,
-              },
-            },
-          }),
+          ...baseWhere,
+          ...(userId &&
+            userContext &&
+            !userContext.showReadArticles && {
+              read_articles: { none: { user_id: userId } },
+            }),
         },
         orderBy: { published_at: 'desc' },
-        include: {
-          category: true, // opcional: retorna a categoria junto com a notícia
-        },
-      })
-    ).map(NewsMapper.fromPrisma);
+      });
 
-    await this.cache.set(cacheKey, news, 180);
-    return news;
+      return overflowRows.map(NewsMapper.fromPrisma);
+    }
+
+    const ranked = this.rerankService.rerank(
+      candidates,
+      userContext,
+      undefined,
+      offset + limit,
+    );
+
+    return ranked.slice(offset, offset + limit);
+  }
+
+  private async loadCandidates(
+    where: Record<string, unknown>,
+    cacheKey: string,
+  ): Promise<NewsCandidate[]> {
+    const cachedCandidates = await this.cache.get<NewsCandidate[]>(cacheKey);
+    if (cachedCandidates) {
+      return cachedCandidates;
+    }
+
+    const rows = await this.prisma.news.findMany({
+      take: NewsService.CANDIDATE_WINDOW_SIZE,
+      where,
+      orderBy: { published_at: 'desc' },
+      include: {
+        _count: {
+          select: {
+            bookmarks: true,
+            read_articles: true,
+          },
+        },
+      },
+    });
+
+    const candidates: NewsCandidate[] = rows.map((row) => ({
+      news: NewsMapper.fromPrisma(row),
+      bookmarkCount: row._count.bookmarks,
+      readCount: row._count.read_articles,
+    }));
+
+    await this.cache.set(cacheKey, candidates, NewsService.CANDIDATES_CACHE_TTL_SECONDS);
+    return candidates;
   }
 
   public async getNewsById(queryOptions: QueryOptions): Promise<News | null> {

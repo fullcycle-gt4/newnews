@@ -13,7 +13,7 @@ function hoursAgo(hours: number): Date {
 }
 
 function makeCandidate(
-	overrides: Partial<News> & {
+	overrides: Omit<Partial<News>, 'published_at'> & {
 		id: string;
 		category_id?: string;
 		source?: string;

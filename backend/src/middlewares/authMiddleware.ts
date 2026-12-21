@@ -10,13 +10,17 @@ declare global {
 	}
 }
 
-export function createAuthMiddleware(sessionService: SessionService) {
+function createSessionMiddleware(sessionService: SessionService, required: boolean) {
 	return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
 		const cookieName = sessionService.getCookieName();
 		const token = req.cookies?.[cookieName];
 
 		if (typeof token !== 'string' || token.length === 0) {
-			res.status(401).json({ success: false, error: 'Não autenticado' });
+			if (required) {
+				res.status(401).json({ success: false, error: 'Não autenticado' });
+				return;
+			}
+			next();
 			return;
 		}
 
@@ -24,7 +28,11 @@ export function createAuthMiddleware(sessionService: SessionService) {
 			const validated = await sessionService.validateAndRefresh(token);
 			if (!validated) {
 				res.clearCookie(cookieName, sessionService.getClearCookieOptions());
-				res.status(401).json({ success: false, error: 'Sessão inválida ou expirada' });
+				if (required) {
+					res.status(401).json({ success: false, error: 'Sessão inválida ou expirada' });
+					return;
+				}
+				next();
 				return;
 			}
 
@@ -38,4 +46,12 @@ export function createAuthMiddleware(sessionService: SessionService) {
 			next(error);
 		}
 	};
+}
+
+export function createAuthMiddleware(sessionService: SessionService) {
+	return createSessionMiddleware(sessionService, true);
+}
+
+export function createOptionalAuthMiddleware(sessionService: SessionService) {
+	return createSessionMiddleware(sessionService, false);
 }

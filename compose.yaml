@@ -5,22 +5,32 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8080:8080"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     environment:
-      - CHOKIDAR_USEPOLLING=true
-      - WATCHPACK_POLLING=true
       - VITE_PROXY_TARGET=http://backend:3000
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend
+          target: /app
+          ignore:
+            - node_modules/
+            - dist/
+            - package.json
+            - package-lock.json
+        - action: rebuild
+          path: ./frontend/package.json
+        - action: rebuild
+          path: ./frontend/package-lock.json
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:8080').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 10s
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080 > /dev/null || exit 1"]
+      interval: 30s
       timeout: 5s
       retries: 5
       start_period: 10s
+      start_interval: 1s
 
   backend:
     build:
@@ -28,53 +38,91 @@ services:
       dockerfile: Dockerfile
     ports:
       - "3000:3000"
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
-      - /app/generated
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/newnews?schema=public
       - REDIS_URL=redis://redis:6379
-      - USE_REDIS=true
+      - USE_REDIS=${USE_REDIS:-false}
       - PORT=3000
+    develop:
+      watch:
+        - action: sync
+          path: ./backend
+          target: /app
+          ignore:
+            - node_modules/
+            - generated/
+            - dist/
+            - prisma/
+            - prisma.config.ts
+            - package.json
+            - package-lock.json
+        - action: rebuild
+          path: ./backend/package.json
+        - action: rebuild
+          path: ./backend/package-lock.json
+        - action: rebuild
+          path: ./backend/prisma
+        - action: rebuild
+          path: ./backend/prisma.config.ts
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+        required: false
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 5s
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health > /dev/null || exit 1"]
+      interval: 20s
       timeout: 5s
       retries: 12
       start_period: 15s
+      start_interval: 1s
 
   news-ingestion:
     build:
       context: ./newsIngestion
       dockerfile: Dockerfile
-    volumes:
-      - ./newsIngestion:/app
-      - /app/node_modules
-      - /app/generated
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/newnews?schema=public
       - REDIS_URL=redis://redis:6379
-      - USE_REDIS=true
+      - USE_REDIS=${USE_REDIS:-false}
       - CURRENTS_API_KEY=${CURRENTS_API_KEY:-}
+    develop:
+      watch:
+        - action: sync
+          path: ./newsIngestion
+          target: /app
+          ignore:
+            - node_modules/
+            - generated/
+            - dist/
+            - prisma/
+            - prisma.config.ts
+            - package.json
+            - package-lock.json
+        - action: rebuild
+          path: ./newsIngestion/package.json
+        - action: rebuild
+          path: ./newsIngestion/package-lock.json
+        - action: rebuild
+          path: ./newsIngestion/prisma
+        - action: rebuild
+          path: ./newsIngestion/prisma.config.ts
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+        required: false
       backend:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "pgrep -f 'src/worker.ts' > /dev/null"]
-      interval: 15s
+      interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
+      start_interval: 2s
 
   postgres:
     image: postgres:17-alpine
@@ -88,13 +136,15 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d newnews"]
-      interval: 5s
+      interval: 20s
       timeout: 5s
       retries: 10
       start_period: 5s
+      start_interval: 1s
 
   redis:
     image: redis:8-alpine
+    profiles: ["redis"]
     ports:
       - "6379:6379"
     healthcheck:

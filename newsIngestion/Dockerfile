@@ -3,10 +3,13 @@ FROM node:24-alpine
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
-COPY . .
+COPY prisma ./prisma
+COPY prisma.config.ts ./prisma.config.ts
 RUN npx prisma generate
 
-CMD ["npm", "run", "dev"]
+COPY . .
+
+CMD ["./node_modules/.bin/tsx", "watch", "src/worker.ts"]
 

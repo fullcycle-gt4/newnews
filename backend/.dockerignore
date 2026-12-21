@@ -4,4 +4,14 @@ dist
 dev.db
 dev.db-*
 .env
+.env.*
+!.env.example
 coverage/
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+*.log
+npm-debug.log*
+README.md

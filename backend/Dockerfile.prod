@@ -8,9 +8,11 @@ RUN apk add --no-cache --virtual .build-deps python3 make g++ \
 	&& npm ci \
 	&& apk del .build-deps
 
-COPY . .
-
+COPY prisma ./prisma
+COPY prisma.config.ts ./prisma.config.ts
 RUN npx prisma generate
+
+COPY . .
 RUN npm run build
 
 # Stage 2: Minimal production runtime
@@ -20,8 +22,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package*.json ./
+COPY --from=builder /app/node_modules/prisma/package.json /tmp/prisma-pkg.json
 RUN npm ci --omit=dev \
-	&& npm install --no-save prisma@7.10.1 \
+	&& npm install --no-save "prisma@$(node -p "require('/tmp/prisma-pkg.json').version")" \
+	&& rm /tmp/prisma-pkg.json \
 	&& npm cache clean --force
 
 COPY --from=builder --chown=node:node /app/dist ./dist
@@ -32,4 +36,4 @@ USER node
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/prisma/seed.js && npm run start"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/prisma/seed.js && exec node dist/src/server.js"]

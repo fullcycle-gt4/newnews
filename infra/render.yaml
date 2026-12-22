@@ -57,7 +57,7 @@ services:
       - key: TRUST_PROXY
         value: "3"
 
-  - type: worker
+  - type: web
     name: news-ingestion
     runtime: docker
     rootDir: ./newsIngestion

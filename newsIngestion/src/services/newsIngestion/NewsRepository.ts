@@ -2,6 +2,7 @@ import { PrismaService } from '../PrismaService.js';
 import { Category } from '../../models/entities/Category.js';
 import { NormalizedNews } from './NewsNormalizer.js';
 import { CategoryMapper } from '../../mappers/CategoryMapper.js';
+import { normalizeUrl } from './newsHelpers.js';
 
 export class NewsRepository {
 	private readonly prisma: PrismaService;
@@ -25,40 +26,64 @@ export class NewsRepository {
 		this.categories = Object.freeze(categories);
 	}
 
-	private getCategoryId(categoryName: string) {
-		const category = this.categories.find((cat) => cat.getName() === categoryName);
-		if (!category) {
-			throw new Error(`Categoria não encontrada: ${categoryName}`);
-		}
-		return category.getId();
+	private resolveCategoryId(categoryName: string): string | null {
+		const findByName = (name: string) =>
+			this.categories.find((cat) => cat.getName() === name)?.getId() ?? null;
+
+		const direct = findByName(categoryName);
+		if (direct) return direct;
+
+		const mapped = findByName(CategoryMapper.toSystemCategory(categoryName, 'general'));
+		if (mapped) return mapped;
+
+		return findByName('general');
 	}
 
 	async saveMany(newsItems: NormalizedNews[]) {
 		await this.initialize();
 
-		const itemsWithUrls = newsItems.map((item) => {
-			if (!item.url) {
-				throw new Error(`Notícia sem URL não pode ser persistida: ${item.title ?? 'sem título'}`);
+		const itemsWithUrls: Array<NormalizedNews & { url: string }> = [];
+		for (const item of newsItems) {
+			const canonicalUrl = normalizeUrl(item.url);
+			if (!canonicalUrl) {
+				console.warn(
+					`⚠️ Notícia ignorada por URL inválida ou ausente: ${item.title ?? 'sem título'}`,
+				);
+				continue;
 			}
-			return { ...item, url: item.url };
-		});
+			itemsWithUrls.push({ ...item, url: canonicalUrl });
+		}
+
+		if (itemsWithUrls.length === 0) {
+			console.log('✅ 0 notícias salvas no banco de dados.');
+			return { count: 0 };
+		}
+
 		const existingNews = await this.prisma.news.findMany({
 			where: { url: { in: itemsWithUrls.map((item) => item.url) } },
 			select: { url: true },
 		});
-		const existingUrls = new Set(existingNews.map((item) => item.url));
+		const existingUrls = new Set(existingNews.map((item) => normalizeUrl(item.url) ?? item.url));
 		const batchUrls = new Set<string>();
-		const data = itemsWithUrls
-			.filter((item) => {
-				if (existingUrls.has(item.url) || batchUrls.has(item.url)) {
-					return false;
-				}
-				batchUrls.add(item.url);
-				return true;
-			})
-			.map((item) => ({
+
+		const data = [];
+		for (const item of itemsWithUrls) {
+			if (existingUrls.has(item.url) || batchUrls.has(item.url)) {
+				continue;
+			}
+
+			const categoryId = this.resolveCategoryId(item.category);
+			if (!categoryId) {
+				console.warn(
+					`⚠️ Notícia ignorada: categoria "${item.category}" e fallback "general" não existem no banco.`,
+				);
+				continue;
+			}
+
+			batchUrls.add(item.url);
+			data.push({
 				...(item.id ? { id: item.id } : {}),
-				category_id: this.getCategoryId(item.category),
+				category_id: categoryId,
 				title: item.title || item.description || '',
 				description: item.description || '',
 				url: item.url,
@@ -67,7 +92,9 @@ export class NewsRepository {
 				language: item.language || 'pt-BR',
 				source: item.source,
 				published_at: item.published_at,
-			}));
+			});
+		}
+
 		const result =
 			data.length === 0
 				? { count: 0 }

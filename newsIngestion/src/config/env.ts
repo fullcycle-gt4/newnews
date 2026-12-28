@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
+export const DEFAULT_NEWS_IMAGE_URL = 'https://placehold.co/800x400?text=NewNews';
+
 const booleanEnv = (defaultValue: boolean) =>
 	z
 		.preprocess((value) => {
@@ -19,6 +21,8 @@ const envSchema = z.object({
 	ENABLE_RSS_SOURCES: booleanEnv(true),
 	RSS_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(8000),
 	RSS_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(3),
+	INGESTION_TIMEOUT_MS: z.coerce.number().int().min(5000).max(300_000).default(120_000),
+	INGESTION_INTERVAL_MS: z.coerce.number().int().min(60_000).default(3_600_000),
 });
 
 export const env = envSchema.parse(process.env);

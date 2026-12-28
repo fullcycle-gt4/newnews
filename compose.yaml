@@ -82,6 +82,7 @@ services:
     build:
       context: ./newsIngestion
       dockerfile: Dockerfile
+      target: dev
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/newnews?schema=public
       - REDIS_URL=redis://redis:6379
@@ -117,7 +118,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'src/worker.ts' > /dev/null"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10000/health > /dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

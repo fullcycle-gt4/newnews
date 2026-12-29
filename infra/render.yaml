@@ -61,7 +61,7 @@ services:
     name: news-ingestion
     runtime: docker
     rootDir: ./newsIngestion
-    dockerfilePath: ./Dockerfile.prod
+    dockerfilePath: ./Dockerfile
     plan: free
     healthCheckPath: /health
     envVars:
